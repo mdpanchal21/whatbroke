@@ -1,8 +1,11 @@
 import { z } from 'zod'
 import { REGION } from './connection-code.js'
 
+const name = z.string('Enter a name').trim().min(1, 'Enter a name').max(100, 'That name is too long')
+
+export const renameBody = z.object({ name })
 export const createConnectionBody = z.object({
-  name: z.string('Enter a name').trim().min(1, 'Enter a name').max(100, 'That name is too long'),
+  name,
   region: z.string('Choose a region').regex(REGION, 'Choose a valid region'),
 })
 export const connectBody = z.object({

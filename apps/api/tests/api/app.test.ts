@@ -32,6 +32,7 @@ const ROUTES = [
   ['GET', '/connections/:id/setup-guide.pdf', 'login'],
   ['POST', '/connections/:id/connect', 'login'],
   ['POST', '/connections/:id/refresh', 'login'],
+  ['PUT', '/connections/:id/name', 'login'],
   ['PUT', '/connections/:id/save-logs', 'login'],
   ['GET', '/servers/:id', 'login'],
   ['GET', '/servers/:id/log', 'login'],

@@ -114,6 +114,7 @@ Don't reopen these without a new reason.
 | `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
 | `GET /servers/:id/saved-log` | Its saved lines. `search`, `hours` and `before` (a line ID) narrow them down. |
 | `DELETE /servers/:id/saved-log` | Delete its saved lines |
+| `PUT /connections/:id/name` | Rename a connection |
 | `GET /problems` | The user's open problems, or the fixed ones with `?fixed=true` |
 | `GET /problems/:id` | One problem with its stack trace |
 | `PUT /problems/:id/fixed` | Mark as fixed, or open again |

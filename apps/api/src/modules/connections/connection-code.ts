@@ -5,6 +5,10 @@ export type ConnectionDetails = { region: string; roleArn: string; documentName:
 // The region becomes part of the AWS address we call, so it must look like a real region.
 export const REGION = /^[a-z]{2}(-[a-z]+)+-\d$/
 
+/** Whether both codes belong to the same AWS account and region, so they lead to the same servers. */
+export const samePlace = (a: Pick<ConnectionDetails, 'region' | 'roleArn'>, b: Pick<ConnectionDetails, 'region' | 'roleArn'>) =>
+  a.region === b.region && a.roleArn.split(':')[4] === b.roleArn.split(':')[4]
+
 /** Reads the ConnectionCode output of aws/connect-template.json. */
 export function parseConnectionCode(input: string): ConnectionDetails {
   const [version, region = '', roleArn = '', documentName = '', logPath = '', ...rest] = input.trim().split('|')

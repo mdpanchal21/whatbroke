@@ -26,6 +26,34 @@ const readSoon = async (db: Pick<Database, 'update'>, connectionId: string) => {
     .where(eq(servers.connectionId, connectionId))
 }
 
+type Command = Pick<typeof awsConnections.$inferSelect, 'roleArn' | 'documentName' | 'logPath'>
+
+/**
+ * A connection got a code. With a new log path, reading starts at the end of that log, and the lines saved so far stay.
+ * Runs in the transaction that saves the code, so the worker never uses an old position in the new log.
+ */
+export async function startFresh(
+  tx: Pick<Database, 'selectDistinct' | 'insert' | 'update' | 'delete'>,
+  before: Command & { id: string; userId: string; saveLogs: boolean },
+  now: Command,
+) {
+  const { id: connectionId, userId } = before
+  await readSoon(tx, connectionId)
+  if (before.documentName === now.documentName && before.roleArn === now.roleArn) return
+  await tx.delete(savedLogPositions).where(eq(savedLogPositions.connectionId, connectionId))
+  if (!before.saveLogs || !before.logPath || before.logPath === now.logPath) return
+  const saved = await tx
+    .selectDistinct({ instanceId: savedLogLines.instanceId })
+    .from(savedLogLines)
+    .where(eq(savedLogLines.connectionId, connectionId))
+  const text = `The log file was changed to ${now.logPath}`
+  if (saved.length > 0) {
+    await tx
+      .insert(savedLogLines)
+      .values(saved.map(({ instanceId }) => ({ userId, connectionId, instanceId, text, notice: true })))
+  }
+}
+
 export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_SERVER, trimEvery = TRIM_EVERY_CHARS } = {}) {
   const sinceTrim = new Map<string, number>()
 
@@ -122,12 +150,6 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
       if (unchecked >= trimEvery) await trim(source)
       sinceTrim.set(key, unchecked >= trimEvery ? 0 : unchecked)
       return size
-    },
-
-    /** Starts again from the end of the log. Needed when a connection gets a new log path. */
-    async startFresh(connectionId: string) {
-      await db.delete(savedLogPositions).where(eq(savedLogPositions.connectionId, connectionId))
-      await readSoon(db, connectionId)
     },
 
     /** Turns saving on or off for one connection. Off needs a decision about the lines saved so far. */

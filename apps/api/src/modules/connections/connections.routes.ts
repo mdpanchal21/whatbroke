@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { currentUser } from '../auth/auth.middleware.js'
 import type { SavedLogsService } from '../saved-logs/saved-logs.service.js'
 import type { ConnectionOptions, ConnectionsService } from './connections.service.js'
-import { connectBody, createConnectionBody, saveLogsBody } from './connections.validation.js'
+import { connectBody, createConnectionBody, renameBody, saveLogsBody } from './connections.validation.js'
 
 export function connectionsRoutes(
   connections: ConnectionsService,
@@ -38,14 +38,18 @@ export function connectionsRoutes(
   router.post('/:id/connect', async (req, res) => {
     const connection = await connections.find(currentUser(res).id, req.params.id)
     const { code, saveLogs } = connectBody.parse(req.body)
-    const connected = await connections.connect(connection, code, saveLogs)
-    await savedLogs.startFresh(connection.id)
-    res.json({ connection: connected })
+    res.json({ connection: await connections.connect(connection, code, saveLogs) })
   })
 
   router.post('/:id/refresh', async (req, res) => {
     const connection = await connections.find(currentUser(res).id, req.params.id)
     res.json({ connection: await connections.refresh(connection) })
+  })
+
+  router.put('/:id/name', async (req, res) => {
+    const connection = await connections.find(currentUser(res).id, req.params.id)
+    await connections.rename(connection, renameBody.parse(req.body).name)
+    res.status(204).end()
   })
 
   router.put('/:id/save-logs', async (req, res) => {

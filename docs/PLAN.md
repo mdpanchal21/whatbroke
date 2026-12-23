@@ -33,7 +33,6 @@ that, but it needs new AWS permissions and must be as limited as today's command
 
 ### 2. Smaller items
 
-- A form on a connected account for pasting a new connection code, needed when the log path changes
 - Run the tests on GitHub for every pull request, then require them before merging
 - Choose free hosting. Then add a production start command, HTTPS cookies, a signup limit and email verification.
 
@@ -77,7 +76,7 @@ Known limits:
 - [x] The user deletes the stack while connected: explain that access was removed
 - [x] AWS says we are sending too many requests: tell the user
 - [x] Slow down by ourselves when AWS says that
-- [ ] The user changes the log path: they must paste the new connection code. See the backlog.
+- [x] The user changes the log path: they paste the new connection code in the connection's settings
 
 ### Security
 

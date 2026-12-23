@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Connection } from '@/lib/types'
-import { ConnectionActions } from './actions'
+import { CheckServersButton } from './actions'
+import { RemoveConnection } from './connection-settings'
 import { Breadcrumbs, PageHeader } from './layout'
 import { Status } from './status'
 
@@ -17,7 +18,8 @@ export function ConnectionPage({ connection: c, view, children }: Props) {
       <PageHeader
         title={c.name}
         description={<Status value={c.status} />}
-        actions={<ConnectionActions id={c.id} demo={demo} canRefresh={!pending} />}
+        // An unfinished connection has no Settings tab, so it can be removed here.
+        actions={pending ? <RemoveConnection id={c.id} demo={demo} /> : <CheckServersButton id={c.id} />}
       />
       {demo && <p className="notice">This is a sample app running on this computer. It is not connected to AWS.</p>}
       {!pending && (

@@ -2,6 +2,21 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Connection settings
+
+- A connection can be renamed.
+- When the log path changes, the new connection code can be pasted in Settings. The saved logs and problems stay, and the
+  saved log shows where the new file starts.
+- A new code is only saved after a real read of the log worked, or when no server is online to test it.
+- A code from another AWS account or region is refused, because its servers would leave the saved logs behind.
+- Pasting the same code again continues where saving was, so no line is missed.
+- Remove is now in Settings. Only an unfinished connection, which has no Settings tab, still shows it at the top.
+
+**Checked:** 242 API tests, 110 website tests, linting, type checks and a production build. The whole change of a log path
+was also tried in Chrome against a simulated AWS.
+
+**Known:** lines written to the new file before its first read are not saved. Updating the stack was not tried on real AWS.
+
 ## Forgot password and show password
 
 - Every password box has an eye button that shows what was typed.

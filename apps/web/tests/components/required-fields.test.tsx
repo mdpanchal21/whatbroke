@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CodeForm, NewConnectionForm } from '@/components/actions'
 import { AuthForm } from '@/components/auth-form'
 import { ChangePasswordForm } from '@/components/change-password-form'
+import { NewCodeForm, RenameForm } from '@/components/connection-settings'
 import { NameForm } from '@/components/name-form'
 import { ForgotPasswordForm, ResetPasswordForm } from '@/components/reset-password-forms'
 import { router } from '../helpers/browser'
@@ -19,6 +20,8 @@ describe('the red star', () => {
     ['forgot', <ForgotPasswordForm key="6" />, ['Email']],
     ['reset', <ResetPasswordForm key="7" />, ['New password']],
     ['connection', <NewConnectionForm key="4" />, ['Name', 'AWS region of your servers']],
+    ['rename', <RenameForm key="8" id="c-1" name="Shop" />, ['Name']],
+    ['new code', <NewCodeForm key="9" id="c-1" />, ['New connection code']],
     ['code', <CodeForm key="5" id="c-1" />, ['Connection code', 'Save logs?']],
   ])('is on every required field: %s', (_name, form, names) => {
     render(form)

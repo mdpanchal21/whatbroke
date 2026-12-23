@@ -1,10 +1,12 @@
 import { and, asc, eq, notInArray, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import type { FoundServer, Gateway } from '../../aws/gateway.js'
+import { FIRST_READ } from '../../aws/log-output.js'
 import type { Database } from '../../database/database.js'
 import { awsConnections, servers } from '../../database/schema.js'
 import { UserError } from '../../shared/errors.js'
-import { parseConnectionCode, type ConnectionDetails } from './connection-code.js'
+import { startFresh } from '../saved-logs/saved-logs.service.js'
+import { parseConnectionCode, samePlace, type ConnectionDetails } from './connection-code.js'
 import type { NewConnection } from './connections.validation.js'
 import { buildSetupGuide } from './setup-guide.js'
 
@@ -53,6 +55,7 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
     onlyIf?: SQL,
   ) =>
     db.transaction(async (tx) => {
+      const [before] = await tx.select().from(awsConnections).where(owned(userId, id)).for('update')
       const updated = await tx
         .update(awsConnections)
         .set({ ...details, status: 'connected', lastCheckedAt: sql`now()` })
@@ -75,7 +78,19 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
           .values({ userId, connectionId: id, instanceId, ...changes })
           .onConflictDoUpdate({ target: [servers.connectionId, servers.instanceId], set: changes })
       }
+      if (details && before) await startFresh(tx, before, details)
     })
+
+  /**
+   * Reads the log once, because the server list also works with an old code, or with a path that doesn't exist.
+   * One server that can read it is enough. Without a server online, there is nothing to test.
+   */
+  const checkLog = async (target: ConnectionDetails & { externalId: string }, found: FoundServer[]) => {
+    const online = found.filter((s) => s.online).slice(0, 3)
+    if (online.length === 0) return
+    const reads = online.map(({ instanceId }) => aws.readLog({ ...target, instanceId }, FIRST_READ))
+    await Promise.any(reads).catch((err: AggregateError) => Promise.reject(err.errors[0]))
+  }
 
   return {
     list: (userId: string) => list(userId),
@@ -119,13 +134,23 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
       return buildSetupGuide({ region, externalId, principalArn })
     },
 
-    /** Checks a connection code with AWS, then saves it and the servers it gives access to. */
-    async connect({ id, userId, kind, externalId }: Connection, code: string, saveLogs?: boolean) {
+    async rename({ id, userId }: Connection, name: string) {
+      await db.update(awsConnections).set({ name }).where(owned(userId, id))
+    },
+
+    /** Checks a connection code with AWS, then saves it and the servers it gives access to. Also for a new log path. */
+    async connect({ id, userId, kind, externalId, region, roleArn }: Connection, code: string, saveLogs?: boolean) {
       if (kind !== 'aws') throw new UserError(400, 'The demo connection does not use a code')
       const details = parseConnectionCode(code)
+      // Saved logs belong to the servers of the first code. Other servers would leave them behind, out of sight.
+      if (roleArn && !samePlace(details, { region, roleArn })) {
+        throw new UserError(400, 'This code is from another AWS account or region. Make a new connection for it.')
+      }
       // The external ID always comes from our database, never from the user. That stops
       // someone from pasting another customer's role and reading that customer's logs.
-      await save(userId, id, await aws.listServers({ ...details, externalId }), { ...details, saveLogs })
+      const found = await aws.listServers({ ...details, externalId })
+      if (roleArn) await checkLog({ ...details, externalId }, found)
+      await save(userId, id, found, { ...details, saveLogs })
       return view(userId, id)
     },
 

@@ -172,47 +172,26 @@ export function CodeForm({ id }: { id: string }) {
   )
 }
 
-export function ConnectionActions({ id, demo, canRefresh }: { id: string; demo: boolean; canRefresh: boolean }) {
+export function CheckServersButton({ id }: { id: string }) {
   const router = useRouter()
   const { busy, error, run } = useAction()
-  const warning = demo
-    ? 'Remove the demo?'
-    : 'Remove this connection and its saved logs? Also delete the stack in AWS CloudFormation to fully remove access.'
   return (
-    <>
-      <div className="row">
-        {canRefresh && (
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                try {
-                  await send('POST', `/connections/${id}/refresh`)
-                } finally {
-                  router.refresh() // also shows a failed status
-                }
-              })
+    <div>
+      <button
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            try {
+              await send('POST', `/connections/${id}/refresh`)
+            } finally {
+              router.refresh() // also shows a failed status
             }
-          >
-            {busy ? 'Checking…' : 'Check servers again'}
-          </button>
-        )}
-        <button
-          className="danger"
-          disabled={busy}
-          onClick={() => {
-            if (!window.confirm(warning)) return
-            void run(async () => {
-              await send('DELETE', `/connections/${id}`)
-              router.replace('/connections')
-              router.refresh()
-            })
-          }}
-        >
-          Remove
-        </button>
-      </div>
+          })
+        }
+      >
+        {busy ? 'Checking…' : 'Check servers again'}
+      </button>
       {error && <p role="alert">{error}</p>}
-    </>
+    </div>
   )
 }

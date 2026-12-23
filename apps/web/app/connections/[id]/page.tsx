@@ -80,8 +80,6 @@ function Servers({ connection: c, notSaving }: { connection: Connection; notSavi
     <>
       <p>
         Log file: <code>{c.logPath}</code>
-        <br />
-        Save logs: {c.saveLogs ? 'On' : 'Off'} (<Link href={settings}>change in Settings</Link>)
       </p>
       {notSaving > 0 && (
         <p className="notice" role="alert">

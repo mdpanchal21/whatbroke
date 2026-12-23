@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { CodeForm, ConnectionActions, DemoButton, LogoutButton, NewConnectionForm } from '@/components/actions'
-import { answer, fetchMock, lastRequest, router } from '../helpers/browser'
+import { CheckServersButton, CodeForm, DemoButton, LogoutButton, NewConnectionForm } from '@/components/actions'
+import { answer, lastRequest, router } from '../helpers/browser'
 
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
@@ -61,24 +61,9 @@ describe('buttons and forms', () => {
 
   it('reloads the page after checking servers, even when the check fails', async () => {
     answer(500, { error: 'Something went wrong.' })
-    render(<ConnectionActions id="c-1" demo={false} canRefresh />)
+    render(<CheckServersButton id="c-1" />)
     click('Check servers again')
     await screen.findByRole('alert')
     expect(router.refresh).toHaveBeenCalled()
-  })
-
-  it('removes a connection only after the user says yes', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
-    render(<ConnectionActions id="c-1" demo={false} canRefresh={false} />)
-    expect(screen.queryByText('Check servers again')).toBeNull()
-    click('Remove')
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(confirm.mock.lastCall![0]).toContain('delete the stack')
-
-    confirm.mockReturnValueOnce(true)
-    answer(204)
-    click('Remove')
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/connections'))
-    expect(lastRequest()).toEqual(['DELETE', '/api/connections/c-1', undefined])
   })
 })

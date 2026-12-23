@@ -9,8 +9,12 @@ const { db, close } = await createTestDatabase()
 afterAll(close)
 
 const listServers = vi.fn<(t: Target) => Promise<FoundServer[]>>()
-const app = createApp(db, { ...options, aws: { ...options.aws, listServers } })
-beforeEach(() => void listServers.mockReset().mockResolvedValue([fakeServer(1), fakeServer(2, false)]))
+const readLog = vi.fn(options.aws.readLog)
+const app = createApp(db, { ...options, aws: { listServers, readLog } })
+beforeEach(() => {
+  listServers.mockReset().mockResolvedValue([fakeServer(1), fakeServer(2, false)])
+  readLog.mockReset().mockImplementation(options.aws.readLog)
+})
 
 describe('AWS connections', () => {
   it('connects with a code and lists the servers', async () => {
@@ -101,6 +105,52 @@ describe('AWS connections', () => {
     for (const res of await Promise.all(attempts)) expect(res.status).toBe(404)
     expect(listServers).not.toHaveBeenCalled()
     expect((await alice.get(`/connections/${id}`)).body.connection.servers).toHaveLength(2)
+  })
+
+  it('renames a connection', async () => {
+    const [agent, other] = [await login(app), await login(app)]
+    const { id } = await createConnection(agent)
+    expect((await agent.put(`/connections/${id}/name`).send({ name: ' Shop ' })).status).toBe(204)
+    for (const name of ['', '  ', 'x'.repeat(101), undefined, 5]) {
+      expect((await agent.put(`/connections/${id}/name`).send({ name })).status).toBe(400)
+    }
+    expect((await other.put(`/connections/${id}/name`).send({ name: 'Mine' })).status).toBe(404)
+    expect((await agent.get(`/connections/${id}`)).body.connection.name).toBe('Shop')
+  })
+
+  it('takes a new code for the same AWS account, and keeps the old one when the new one is refused', async () => {
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
+    await agent.post(`/connections/${id}/connect`).send({ code: CODE, saveLogs: true })
+    const serverId = (await agent.get(`/connections/${id}`)).body.connection.servers[0].id
+    const newCode = CODE.replace('ReadLog-XY', 'ReadLog-ZZ').replace('app.log', 'new.log')
+    const path = async () => (await agent.get(`/connections/${id}`)).body.connection.logPath
+
+    listServers.mockClear()
+    for (const other of [newCode.replace('ap-south-1', 'us-east-1'), newCode.replace('123456789012', '999999999999')]) {
+      const res = await agent.post(`/connections/${id}/connect`).send({ code: other })
+      expect([res.status, res.body.error]).toEqual([400, expect.stringContaining('another AWS account or region')])
+    }
+    expect(listServers).not.toHaveBeenCalled()
+    listServers.mockRejectedValueOnce(new UserError(400, 'AWS refused access.'))
+    expect((await agent.post(`/connections/${id}/connect`).send({ code: newCode })).status).toBe(400)
+    expect(await path()).toBe('/var/log/app.log')
+
+    // The server list works with an old code too, so the log is really read, on servers that are online.
+    readLog.mockRejectedValue(new UserError(400, 'AWS refused to read this log.'))
+    const refused = await agent.post(`/connections/${id}/connect`).send({ code: newCode })
+    expect([refused.status, refused.body.error]).toEqual([400, 'AWS refused to read this log.'])
+    expect(readLog.mock.calls.map(([target]) => [target.instanceId, target.documentName])).toEqual([
+      [fakeServer(1).instanceId, 'stack-ReadLog-ZZ'],
+    ])
+    expect(await path()).toBe('/var/log/app.log')
+
+    // One server that works is enough.
+    listServers.mockResolvedValue([fakeServer(1), fakeServer(2)])
+    readLog.mockReset().mockRejectedValueOnce(new UserError(400, 'No such file.')).mockImplementation(options.aws.readLog)
+    const res = await agent.post(`/connections/${id}/connect`).send({ code: newCode })
+    expect(res.body.connection).toMatchObject({ logPath: '/var/log/new.log', status: 'connected', saveLogs: true })
+    expect(res.body.connection.servers[0].id).toBe(serverId)
   })
 
   it('deletes a connection', async () => {

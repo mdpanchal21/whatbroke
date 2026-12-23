@@ -268,10 +268,28 @@ describe('saving', () => {
     await save(['written while off'], 20)
     expect(read.mock.lastCall).toEqual([FIRST_READ])
 
+    // The same code again changes nothing, so no line is missed.
     await agent.post(`/connections/${id}/connect`).send({ code: CODE })
-    await save(['old part'], 30)
+    await save([], 30)
+    expect(read.mock.lastCall).toEqual([at(20)])
+
+    await agent.post(`/connections/${id}/connect`).send({ code: CODE.replace('ReadLog-XY', 'ReadLog-ZZ') })
+    await save(['old part'], 40)
     expect(read.mock.lastCall).toEqual([FIRST_READ])
     expect(await saved(id)).toEqual([])
+  })
+
+  it('keeps the saved lines when the log path changes, and says where the new log starts', async () => {
+    const { agent, id, source, service, save } = await setup()
+    await save([], 1)
+    await save(['from the old log'], 2)
+    const code = CODE.replace('ReadLog-XY', 'ReadLog-ZZ').replace('app.log', 'new.log')
+    await agent.post(`/connections/${id}/connect`).send({ code })
+    const next = (lines: string[], offset: number) =>
+      service.save({ ...source, documentName: 'stack-ReadLog-ZZ' }, async () => chunk(lines, { cursor: at(offset) }))
+    await next(['was already in the new log'], 1)
+    await next(['from the new log'], 2)
+    expect(await saved(id)).toEqual(['from the old log', 'The log file was changed to /var/log/new.log', 'from the new log'])
   })
 
   it('drops a read of the old log path when the user connected again meanwhile', async () => {
