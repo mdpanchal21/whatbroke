@@ -1,13 +1,27 @@
 'use client'
 
-/** Switches between light and dark. The choice is a cookie, so the server sends the right theme and nothing flashes. */
+/** 'device' means no choice was made: the page follows the computer or phone. */
+export type Theme = 'light' | 'dark' | 'device'
+
+export function chosenTheme(): Theme {
+  const theme = document.documentElement.dataset.theme
+  return theme === 'light' || theme === 'dark' ? theme : 'device'
+}
+
+/** The choice is a cookie, so the server sends the right theme and nothing flashes. */
+export function chooseTheme(theme: Theme) {
+  const root = document.documentElement
+  if (theme === 'device') delete root.dataset.theme
+  else root.dataset.theme = theme
+  document.cookie = `theme=${theme}; path=/; max-age=${theme === 'device' ? 0 : 31536000}; samesite=lax`
+}
+
+/** Switches between light and dark on the pages for visitors. Logged-in users choose in the account menu. */
 export function ThemeButton() {
   const change = () => {
-    const root = document.documentElement
-    const now = root.dataset.theme ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-    const next = now === 'dark' ? 'light' : 'dark'
-    root.dataset.theme = next
-    document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`
+    const device = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    const chosen = chosenTheme()
+    chooseTheme((chosen === 'device' ? device : chosen) === 'dark' ? 'light' : 'dark')
   }
   return (
     <button className="icon-button" aria-label="Switch between light and dark" title="Light or dark" onClick={change}>

@@ -79,12 +79,12 @@ export function NewConnectionForm() {
       }}
     >
       <label>
-        Name
+        <span className="required">Name</span>
         <input name="name" placeholder="Production" maxLength={100} required />
       </label>
       <label>
-        AWS region of your servers
-        <select name="region">
+        <span className="required">AWS region of your servers</span>
+        <select name="region" required>
           {REGIONS.map(([id, city]) => (
             <option key={id} value={id}>
               {city} ({id})
@@ -139,11 +139,11 @@ export function CodeForm({ id }: { id: string }) {
       }}
     >
       <label>
-        Connection code
+        <span className="required">Connection code</span>
         <textarea name="code" rows={3} placeholder="whatbroke1|…" spellCheck={false} required />
       </label>
       <fieldset>
-        <legend>Save logs?</legend>
+        <legend className="required">Save logs?</legend>
         <label className="choice">
           <input type="radio" name="saveLogs" value="yes" required />
           <span>

@@ -97,6 +97,8 @@ Don't reopen these without a new reason.
 |---|---|
 | `GET /health` | API and database status |
 | `POST /auth/signup`, `/auth/login`, `/auth/logout`; `GET /auth/me` | Accounts |
+| `PUT /auth/name` | Change the name shown in the top bar |
+| `PUT /auth/password` | Change the password. Ends every other session. |
 | `GET /connections`, `POST /connections` | List, create |
 | `POST /connections/demo` | Open the demo |
 | `GET /connections/:id`, `DELETE /connections/:id` | View, remove |

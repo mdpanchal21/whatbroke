@@ -19,7 +19,8 @@ People give WhatBroke access to their AWS account, so they must always know who 
 | `apps/web/app/globals.css` | Every colour and style. This is the only place with colour codes. |
 | `apps/web/components/layout.tsx` | Top bar, public page, breadcrumbs, page header, container |
 | `apps/web/components/status.tsx` | Status icons and labels |
-| `apps/web/components/theme-button.tsx` | The light and dark button |
+| `apps/web/components/theme-button.tsx` | Choosing light or dark, and the button for visitors |
+| `apps/web/components/account-menu.tsx` | The menu behind the user's name: settings, theme, log out |
 | `apps/api/src/modules/connections/setup-guide.ts` | The PDF. It uses the light colours below. |
 
 ## Colours
@@ -44,7 +45,7 @@ text would be hard to read.
 | `--warn` | `#7a5600` | `#f2d675` | Not finished |
 | `--bar` | `#232f3e` | `#232f3e` | Top bar |
 | `--bar-text` | `#ffffff` | `#ffffff` | Text in the top bar |
-| `--bar-muted` | `#c3ccd6` | `#c3ccd6` | Email in the top bar |
+| `--bar-muted` | `#c3ccd6` | `#c3ccd6` | Outline under the mouse in the top bar, times in the log |
 | `--log` | `#0f1924` | `#0f1924` | Log box |
 | `--log-text` | `#d9e1e8` | `#d9e1e8` | Log lines |
 | `--log-bad` | `#ffaba3` | `#ffaba3` | Text of an error line |
@@ -96,8 +97,11 @@ Use these parts in this order:
 | Turn something on or off | `<button className="switch" role="switch">`, with its label next to it |
 | A question with more than yes or no | A `dialog`, with Cancel first and the safest choice as the main button |
 | Two views of the same thing | `<nav className="tabs">` with links. `ServerPage` and `ConnectionPage` show how. |
-| Settings of something | Its own **Settings** tab, never mixed with the main content |
+| Settings of one thing | Its own **Settings** tab, never mixed with the main content |
+| Settings of the whole account | A `Container` on `/settings`, which opens from the account menu |
 | A choice that needs explaining | A `fieldset` with `<label className="choice">` around each radio button |
+| A field that must be filled in | `required` on the field, and `<span className="required">` around its name for the red star. Not on the login form. |
+| Two short fields on one line | `<div className="side-by-side">` around the labels. On a phone they go below each other. |
 | Facts about one thing | `<dl className="facts">`, with a name above each value |
 | Lines of a log | `LogLine` inside `<div className="log">` |
 | A value to copy | `CopyValue` |

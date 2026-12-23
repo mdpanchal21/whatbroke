@@ -20,6 +20,8 @@ const ROUTES = [
   ['POST', '/auth/login', 'public'],
   ['POST', '/auth/logout', 'public'],
   ['GET', '/auth/me', 'login'],
+  ['PUT', '/auth/name', 'login'],
+  ['PUT', '/auth/password', 'login'],
   ['GET', '/connections', 'login'],
   ['POST', '/connections', 'login'],
   ['POST', '/connections/demo', 'login'],

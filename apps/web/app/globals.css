@@ -37,7 +37,7 @@
   --radius: 12px;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
-/* Chosen with the button in the top bar. Without a choice, the computer's setting is used. */
+/* Chosen in the account menu, or with the button on the pages for visitors. Without a choice, the computer's setting is used. */
 :root[data-theme='light'] {
   color-scheme: light;
 }
@@ -95,19 +95,13 @@ body {
 .top-bar .brand:has(+ nav) {
   margin-right: 0;
 }
-.top-bar .email {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--bar-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .top-bar button {
   border-color: transparent;
   background: transparent;
   color: var(--bar-text);
 }
 .top-bar button:hover {
+  background: transparent;
   border-color: var(--bar-muted);
 }
 .top-bar :focus-visible {
@@ -116,6 +110,70 @@ body {
 .icon-button {
   display: inline-flex;
   padding: 0.5rem;
+}
+.icon-button:has(.user-name) {
+  align-items: center;
+  gap: 0.5rem;
+}
+.user-name {
+  overflow: hidden;
+  max-width: 12rem;
+  text-overflow: ellipsis;
+}
+/* Opens below the user's name. It is placed on the page, so it scrolls away with the top bar. */
+.account-menu {
+  position: absolute;
+  inset: 3.5rem 1.25rem auto auto;
+  width: 15rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+}
+.account-menu > * {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 1.25rem;
+}
+.account-menu > a,
+.account-menu > button {
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+}
+.account-menu > a:hover,
+.account-menu > button:hover {
+  background: var(--bg);
+}
+.account-menu fieldset {
+  margin-block: 0.5rem;
+  border: solid var(--line);
+  border-width: 1px 0;
+}
+.account-menu legend {
+  float: left; /* keeps the title below the line instead of on it */
+  width: 100%;
+}
+.account-menu label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.25rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.account-menu input {
+  width: auto;
+  margin: 0;
+}
+.account-menu :focus-visible {
+  outline-color: var(--link);
+  outline-offset: -2px;
 }
 .footer {
   margin-top: auto;
@@ -300,6 +358,23 @@ textarea {
 input,
 select {
   font-family: inherit;
+}
+/* A red star after the name of a field that must be filled in. Screen readers use the field's own `required` instead. */
+.required::after {
+  content: ' *';
+  content: ' *' / '';
+  color: var(--bad);
+}
+input:disabled {
+  background: var(--bg);
+  color: var(--muted);
+}
+/* Two short fields next to each other, or below each other on a phone */
+.side-by-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 1rem;
+  width: 100%;
 }
 fieldset {
   display: grid;
@@ -611,6 +686,9 @@ dialog .row {
   .phone-only {
     display: block;
   }
+  .user-name {
+    max-width: 7rem;
+  }
   .top-bar {
     flex-wrap: wrap;
     gap: 0 0.5rem;
@@ -633,8 +711,5 @@ dialog .row {
   }
   td:first-child {
     min-width: 0;
-  }
-  .top-bar .email {
-    display: none;
   }
 }

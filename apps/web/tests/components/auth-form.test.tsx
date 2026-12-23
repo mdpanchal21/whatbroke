@@ -6,6 +6,8 @@ import { answer, lastRequest, router } from '../helpers/browser'
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
 const submit = (button: string) => {
+  const name = screen.queryByLabelText('Name')
+  if (name) fireEvent.change(name, { target: { value: 'Asha' } })
   fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'a@test.dev' } })
   fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'correct horse' } })
   fireEvent.click(screen.getByRole('button', { name: button }))
@@ -13,14 +15,24 @@ const submit = (button: string) => {
 
 describe('login and signup forms', () => {
   it.each([
-    ['login', 'Log in'],
-    ['signup', 'Create account'],
-  ] as const)('%s sends the form, then opens the connections page', async (mode, button) => {
+    ['login', 'Log in', {}],
+    ['signup', 'Create account', { name: 'Asha' }],
+  ] as const)('%s sends the form, then opens the connections page', async (mode, button, extra) => {
     answer(200, { user: {} })
     render(<AuthForm mode={mode} />)
     submit(button)
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/connections'))
-    expect(lastRequest()).toEqual(['POST', `/api/auth/${mode}`, { email: 'a@test.dev', password: 'correct horse' }])
+    expect(lastRequest()).toEqual(['POST', `/api/auth/${mode}`, { ...extra, email: 'a@test.dev', password: 'correct horse' }])
+  })
+
+  it.each([
+    ['login', ['email', 'password']],
+    ['signup', ['name', 'email', 'password']],
+  ] as const)('%s needs every field', (mode, names) => {
+    render(<AuthForm mode={mode} />)
+    const inputs = [...document.querySelectorAll('input')]
+    expect(inputs.map((i) => i.name)).toEqual(names)
+    expect(inputs.every((i) => i.required)).toBe(true)
   })
 
   it('shows why it failed, stays on the page, and can be sent again', async () => {

@@ -1,7 +1,14 @@
 import { Router, type CookieOptions, type Response } from 'express'
-import { createLoginLimit, currentUser, requireUser, SESSION_COOKIE, sessionToken } from './auth.middleware.js'
+import {
+  createChangePasswordLimit,
+  createLoginLimit,
+  currentUser,
+  requireUser,
+  SESSION_COOKIE,
+  sessionToken,
+} from './auth.middleware.js'
 import { SESSION_MS, type AuthService } from './auth.service.js'
-import { loginBody, signupBody } from './auth.validation.js'
+import { changeNameBody, changePasswordBody, loginBody, signupBody } from './auth.validation.js'
 
 export function authRoutes(auth: AuthService, { cookieSecure }: { cookieSecure: boolean }) {
   const router = Router()
@@ -25,5 +32,16 @@ export function authRoutes(auth: AuthService, { cookieSecure }: { cookieSecure: 
   })
 
   router.get('/me', requireUser(auth), (_req, res) => void res.json({ user: currentUser(res) }))
+
+  router.put('/name', requireUser(auth), async (req, res) => {
+    await auth.changeName(currentUser(res).id, changeNameBody.parse(req.body).name)
+    res.status(204).end()
+  })
+
+  router.put('/password', requireUser(auth), createChangePasswordLimit(), async (req, res) => {
+    const token = await auth.changePassword(currentUser(res).id, changePasswordBody.parse(req.body))
+    setSession(res, token).status(204).end()
+  })
+
   return router
 }

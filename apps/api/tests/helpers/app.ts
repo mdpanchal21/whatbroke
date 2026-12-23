@@ -35,7 +35,7 @@ let users = 0
 /** Creates a new user and returns a browser-like client that stays logged in. */
 export async function login(app: Express) {
   const agent = request.agent(app)
-  const res = await agent.post('/auth/signup').send({ email: `user${++users}@test.dev`, password: PASSWORD })
+  const res = await agent.post('/auth/signup').send({ name: 'Test User', email: `user${++users}@test.dev`, password: PASSWORD })
   if (res.status !== 201) throw new Error(`Signup failed: ${res.text}`)
   return agent
 }

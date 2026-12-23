@@ -26,6 +26,8 @@ export const users = pgTable(
   {
     id: id(),
     email: text('email').notNull().unique(),
+    // Only for showing. Empty for accounts made before signup asked for it.
+    name: text('name').notNull().default(''),
     passwordHash: text('password_hash').notNull(),
     // Saving logs in the background pauses for users who stay away for a long time.
     lastLoginAt: time('last_login_at').notNull().defaultNow(),

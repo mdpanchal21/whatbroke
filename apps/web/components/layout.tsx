@@ -4,21 +4,22 @@ import { ThemeButton } from './theme-button'
 
 // The building blocks of every page. docs/THEME.md says when to use which.
 
-/** The dark bar on every page. `children` go on the right, before the theme button. */
+/** The dark bar on every page. `children` go on the right. */
 export const TopBar = ({ children }: { children?: ReactNode }) => (
   <header className="top-bar">
     <Link className="brand" href="/">
       WhatBroke
     </Link>
     {children}
-    <ThemeButton />
   </header>
 )
 
 /** A page for visitors: one small box in the middle. */
 export const PublicPage = ({ children }: { children: ReactNode }) => (
   <>
-    <TopBar />
+    <TopBar>
+      <ThemeButton />
+    </TopBar>
     <main className="narrow">
       <div className="container">
         <div className="container-body">{children}</div>

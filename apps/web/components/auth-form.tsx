@@ -19,18 +19,24 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
           void run(async () => {
-            await send('POST', `/auth/${mode}`, { email: form.get('email'), password: form.get('password') })
+            await send('POST', `/auth/${mode}`, Object.fromEntries(form))
             router.replace('/connections')
             router.refresh()
           })
         }}
       >
+        {signup && (
+          <label>
+            <span className="required">Name</span>
+            <input name="name" autoComplete="name" maxLength={50} required />
+          </label>
+        )}
         <label>
-          Email
+          <span className={signup ? 'required' : undefined}>Email</span>
           <input name="email" type="email" autoComplete="email" required />
         </label>
         <label>
-          Password
+          <span className={signup ? 'required' : undefined}>Password</span>
           <input
             name="password"
             type="password"

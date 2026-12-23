@@ -13,7 +13,7 @@ browser instead, using AWS access that can read one file and nothing else on the
 
 | Feature | Status |
 |---|---|
-| Signup, login and logout | Done |
+| Signup, login, logout and change password | Done |
 | Connect an AWS account with a limited role | Built, tested with simulated AWS replies |
 | Setup guide as a PDF, with your values filled in | Done |
 | List servers, online or offline | Built, tested with simulated AWS replies |

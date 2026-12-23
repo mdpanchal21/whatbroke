@@ -2,6 +2,22 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Account settings
+
+- Signup asks for a name. It is shown at the top right, and can be changed in the account settings. Login still uses the
+  email, so two users can have the same name.
+- The name opens a menu, like in the AWS console: account settings, theme and log out.
+- The theme can be light, dark, or the same as the device.
+- The account settings show your email, and forms to change the name and the password.
+- The current password is needed. After 10 wrong tries in 15 minutes, the user must wait.
+- Changing the password logs out all other devices. This browser stays logged in with a new session.
+- The email is no longer shown in the top bar.
+
+**Checked:** 224 API tests, 94 website tests, linting, type checks and a production build. The menu, and changing the password
+with two logged-in browsers, were also tried in Chrome.
+
+**Known:** accounts made before this have no name until the user adds one, and only see the person icon. A forgotten password can't be reset yet, because the app doesn't send emails.
+
 ## Problems page
 
 - Errors in saved logs are grouped: the same error on the same server is one problem, with how many times, first and last
@@ -75,7 +91,7 @@ delete were also tried in Chrome against a simulated AWS.
 ## Theme
 
 - A look that is familiar to AWS console users: navy top bar, white boxes, tables and one orange main button.
-- Light and dark mode, following the computer's setting or the button in the top bar.
+- Light and dark mode, following the computer's setting or the user's choice.
 - Breadcrumbs, and status labels with an icon and a word.
 - The footer and the PDF say that WhatBroke is not affiliated with Amazon Web Services.
 - [THEME.md](THEME.md) explains the colours, page parts and rules for new pages.
