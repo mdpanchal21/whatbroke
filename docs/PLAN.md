@@ -35,8 +35,7 @@ that, but it needs new AWS permissions and must be as limited as today's command
 
 - A form on a connected account for pasting a new connection code, needed when the log path changes
 - Run the tests on GitHub for every pull request, then require them before merging
-- Choose free hosting. Then add a production start command, HTTPS cookies, a signup limit, email verification and
-  password reset.
+- Choose free hosting. Then add a production start command, HTTPS cookies, a signup limit and email verification.
 
 ## Edge cases
 

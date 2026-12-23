@@ -61,6 +61,7 @@ Don't reopen these without a new reason.
 | Problems are found while lines are saved, in the same transaction | Each error counts exactly once, also after a crash or restart |
 | Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
+| Links in emails start with `APP_URL`, not with the address of the request | An attacker can change the address of a request, and would receive the token |
 
 ## Where things are
 
@@ -71,7 +72,8 @@ Don't reopen these without a new reason.
 | `aws/build-template.mjs` | Builds `aws/connect-template.json`, the CloudFormation template |
 | `aws/test-read-log.sh`, `aws/template.test.mjs` | Tests for the above |
 | `apps/api/src/server.ts`, `app.ts` | Starts the API; connects services and routes |
-| `apps/api/src/modules/auth/` | Signup, login, sessions, password hashing |
+| `apps/api/src/modules/auth/` | Signup, login, sessions, password hashing and reset |
+| `apps/api/src/shared/mailer.ts` | Sends emails through the account in `.env` |
 | `apps/api/src/modules/connections/` | AWS connections, connection code, setup guide PDF |
 | `apps/api/src/modules/servers/` | One server and its log. `log-streams.ts` shares one read of each server between all open tabs. |
 | `apps/api/src/modules/saved-logs/` | Saving log lines when the user turns it on, and hiding secrets in them. `log-saver.ts` is the background worker. |
@@ -89,7 +91,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/aws/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
 
-**Database:** `users`, `sessions`, `aws_connections`, `servers`, `saved_log_lines`, `saved_log_positions`, `problems`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
+**Database:** `users`, `sessions`, `password_resets`, `aws_connections`, `servers`, `saved_log_lines`, `saved_log_positions`, `problems`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
 
 **API:** the browser reaches it through the web app at `/api/...`.
 
@@ -97,6 +99,8 @@ Don't reopen these without a new reason.
 |---|---|
 | `GET /health` | API and database status |
 | `POST /auth/signup`, `/auth/login`, `/auth/logout`; `GET /auth/me` | Accounts |
+| `POST /auth/forgot-password` | Email a link to choose a new password. Same answer for an unknown email. |
+| `POST /auth/reset-password` | Use that link once |
 | `PUT /auth/name` | Change the name shown in the top bar |
 | `PUT /auth/password` | Change the password. Ends every other session. |
 | `GET /connections`, `POST /connections` | List, create |

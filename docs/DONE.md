@@ -2,6 +2,22 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Forgot password and show password
+
+- Every password box has an eye button that shows what was typed.
+- "Forgot password?" on the login page emails a link to choose a new password. The link works once, for 30 minutes, and
+  only the newest one counts. Only its hash is stored.
+- The new password logs out all other devices and logs in this browser.
+- The answer is the same for an email without an account, so nobody can find out who uses WhatBroke.
+- At most 5 emails an hour can be asked for one address.
+- Emails go through the account set in `.env`, always encrypted. Without one, the page says that emails are not set up.
+  `npm run check:email` sends a test email.
+
+**Checked:** 237 API tests, 102 website tests, linting, type checks and a production build. The whole flow was also tried in
+Chrome with a temporary encrypted mail server.
+
+**Known:** nothing was sent through a real email provider yet. If sending fails, only the API log says so.
+
 ## Account settings
 
 - Signup asks for a name. It is shown at the top right, and can be changed in the account settings. Login still uses the
@@ -16,7 +32,7 @@ Newest first. Everything here was checked locally. **Nothing has run on a real A
 **Checked:** 224 API tests, 94 website tests, linting, type checks and a production build. The menu, and changing the password
 with two logged-in browsers, were also tried in Chrome.
 
-**Known:** accounts made before this have no name until the user adds one, and only see the person icon. A forgotten password can't be reset yet, because the app doesn't send emails.
+**Known:** accounts made before this have no name until the user adds one, and only see the person icon.
 
 ## Problems page
 
@@ -241,6 +257,6 @@ ran together on an Amazon Linux image, with `systemctl` faked.
 
 ## Known gaps
 
-- Before going online: HTTPS with `COOKIE_SECURE=true`, email verification, password reset and a signup limit.
+- Before going online: HTTPS with `COOKIE_SECURE=true`, email verification and a signup limit.
 - The login limit and recent log lines are kept in memory, so they reset on restart and aren't shared between several API
   servers.

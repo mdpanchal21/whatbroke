@@ -50,6 +50,15 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId)],
 )
 
+// "Forgot password" links that were not used yet. One per user, so a new link replaces the old one.
+export const passwordResets = pgTable('password_resets', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: bytea('token_hash').notNull().unique(),
+  expiresAt: time('expires_at').notNull(),
+})
+
 // One AWS account + region the user has connected through a limited IAM role.
 // No AWS secret is ever stored: only the role's ARN and our external ID.
 // One connection = one CloudFormation stack = one log path. The path is for display only: the real one is fixed

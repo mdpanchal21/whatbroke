@@ -23,6 +23,16 @@ export const changePasswordBody = z.object({
   newPassword,
 })
 
+export const forgotPasswordBody = z.object({ email })
+export const resetPasswordBody = z.object({
+  token: z
+    .string('Open the link from the email again')
+    .min(1, 'Open the link from the email again')
+    .max(200, 'Open the link from the email again'),
+  newPassword,
+})
+
 export type NewAccount = z.infer<typeof signupBody>
 export type Credentials = z.infer<typeof loginBody>
+export type PasswordReset = z.infer<typeof resetPasswordBody>
 export type PasswordChange = z.infer<typeof changePasswordBody>

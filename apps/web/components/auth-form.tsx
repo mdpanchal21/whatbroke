@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { send } from '@/lib/client-api'
 import { useAction } from '@/lib/use-action'
+import { PasswordField } from './password-field'
 
 export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const router = useRouter()
@@ -35,22 +36,25 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
           <span className={signup ? 'required' : undefined}>Email</span>
           <input name="email" type="email" autoComplete="email" required />
         </label>
-        <label>
-          <span className={signup ? 'required' : undefined}>Password</span>
-          <input
-            name="password"
-            type="password"
-            autoComplete={signup ? 'new-password' : 'current-password'}
-            minLength={signup ? 8 : undefined}
-            required
-          />
-          {signup && <small>At least 8 characters</small>}
-        </label>
+        <PasswordField
+          label="Password"
+          name="password"
+          star={signup}
+          autoComplete={signup ? 'new-password' : 'current-password'}
+          minLength={signup ? 8 : undefined}
+          maxLength={200}
+          hint={signup ? 'At least 8 characters' : undefined}
+        />
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
       </form>
+      {!signup && (
+        <p>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </p>
+      )}
       <p>
         {signup ? 'Already have an account? ' : 'New here? '}
         <Link href={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'}</Link>

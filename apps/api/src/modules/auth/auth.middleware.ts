@@ -23,6 +23,11 @@ export const requireUser =
     next()
   }
 
+const emailKey = (req: Request) =>
+  String(req.body?.email ?? '')
+    .trim()
+    .toLowerCase()
+
 const createPasswordLimit = (keyGenerator: (req: Request, res: Response) => string, error: string) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -34,14 +39,17 @@ const createPasswordLimit = (keyGenerator: (req: Request, res: Response) => stri
 
 /** Slows down password guessing. Counted per email, because attackers can change IP address. */
 export const createLoginLimit = () =>
-  createPasswordLimit(
-    (req) =>
-      String(req.body?.email ?? '')
-        .trim()
-        .toLowerCase(),
-    'Too many failed logins. Please wait 15 minutes and try again.',
-  )
+  createPasswordLimit(emailKey, 'Too many failed logins. Please wait 15 minutes and try again.')
 
-/** The same for someone who found a logged-in browser and tries to guess the current password. Use after requireUser. */
+/** Nobody can fill someone's inbox with reset emails. Every request counts, also for an email we don't know. */
+export const createForgotPasswordLimit = () =>
+  rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 5,
+    keyGenerator: emailKey,
+    message: { error: 'Too many requests for this email. Please wait an hour and try again.' },
+  })
+
+/** The login limit for someone who found a logged-in browser and tries to guess the current password. Use after requireUser. */
 export const createChangePasswordLimit = () =>
   createPasswordLimit((_req, res) => currentUser(res).id, 'Too many failed tries. Please wait 15 minutes and try again.')

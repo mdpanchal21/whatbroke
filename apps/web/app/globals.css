@@ -359,6 +359,36 @@ input,
 select {
   font-family: inherit;
 }
+/* A password box with its eye button inside it */
+.field {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 2.75rem;
+}
+.password input::-ms-reveal {
+  display: none; /* Edge adds its own eye button */
+}
+.password button {
+  position: absolute;
+  inset: 0 0.5rem 0 auto;
+  height: fit-content;
+  margin-block: auto;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.password button:hover {
+  background: transparent;
+  color: var(--text);
+}
 /* A red star after the name of a field that must be filled in. Screen readers use the field's own `required` instead. */
 .required::after {
   content: ' *';

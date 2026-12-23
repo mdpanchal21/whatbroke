@@ -108,6 +108,9 @@ setup's `npm ci` again.
 | `DEMO_LOG_FILE` | empty | The demo app's log file |
 | `COMPOSE_PROFILES` | empty | `demo` also starts the demo app in Docker |
 | `WHATBROKE_PRINCIPAL_ARN` | empty | The IAM user or role our app runs as, for real AWS |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | empty, `587` | The email account that sends "Forgot password" emails. Only in `.env`. |
+| `MAIL_FROM` | `SMTP_USER` | The sender, when `SMTP_USER` is not an email address |
+| `APP_URL` | `http://localhost:3100` | Where users open the website. Links in emails start with it. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | empty | AWS credentials of our app. Only in `.env`. |
 | `COOKIE_SECURE` | `false` | Set to `true` when the site uses HTTPS |
 
@@ -159,6 +162,25 @@ After changing `aws/read-log.sh` or `aws/document.mjs`, rebuild the template:
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/aws:/aws" node:24-alpine node /aws/build-template.mjs
 ```
 
+## Sending email
+
+"Forgot password" needs an email account. For Gmail, turn on 2-Step Verification, create an
+[app password](https://myaccount.google.com/apppasswords), and put this in `.env`:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=the-app-password-without-spaces
+```
+
+Then restart the API and send yourself a test:
+
+```bash
+docker compose up -d api
+docker compose exec api npm run check:email -w apps/api -- you@gmail.com
+```
+
 ## Real AWS (not tested yet)
 
 Follow [AWS-TEST.md](AWS-TEST.md). It covers the app's identity, test servers, security checks and cleaning up.
@@ -172,5 +194,6 @@ Follow [AWS-TEST.md](AWS-TEST.md). It covers the app's identity, test servers, s
 | "Cannot find module", or an error naming `musl`, `gnu`, `esbuild` or `rolldown` | Delete `node_modules`, then run your setup's `npm ci` |
 | "password authentication failed" after changing `.env` | The database keeps its first password. Change it back, or run `docker compose down -v` to start again with an empty database. |
 | The site shows an error after you switch Git branches | The API stops if its files disappear for a moment. Run `docker compose restart api`. |
+| No "Forgot password" email arrives | Look in the spam folder, then run `check:email` as shown under [Sending email](#sending-email) |
 | The demo server is offline | Start the demo app, then choose **Check servers again** |
 | "Try the demo" is missing | Set `DEMO_MODE=true`, then `docker compose up -d`. It is also hidden once you have opened the demo. |

@@ -19,6 +19,8 @@ const ROUTES = [
   ['POST', '/auth/signup', 'public'],
   ['POST', '/auth/login', 'public'],
   ['POST', '/auth/logout', 'public'],
+  ['POST', '/auth/forgot-password', 'public'],
+  ['POST', '/auth/reset-password', 'public'],
   ['GET', '/auth/me', 'login'],
   ['PUT', '/auth/name', 'login'],
   ['PUT', '/auth/password', 'login'],

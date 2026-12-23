@@ -21,6 +21,8 @@ export const options: AppOptions = {
   demo: null,
   principalArn: '',
   cookieSecure: false,
+  mailer: null,
+  appUrl: 'https://whatbroke.test',
 }
 
 /** A pretend EC2 server. The number makes its ID and name unique. */

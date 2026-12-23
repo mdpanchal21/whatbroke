@@ -1,6 +1,7 @@
 import { Router, type CookieOptions, type Response } from 'express'
 import {
   createChangePasswordLimit,
+  createForgotPasswordLimit,
   createLoginLimit,
   currentUser,
   requireUser,
@@ -8,7 +9,15 @@ import {
   sessionToken,
 } from './auth.middleware.js'
 import { SESSION_MS, type AuthService } from './auth.service.js'
-import { changeNameBody, changePasswordBody, loginBody, signupBody } from './auth.validation.js'
+import { UserError, logError } from '../../shared/errors.js'
+import {
+  changeNameBody,
+  changePasswordBody,
+  forgotPasswordBody,
+  loginBody,
+  resetPasswordBody,
+  signupBody,
+} from './auth.validation.js'
 
 export function authRoutes(auth: AuthService, { cookieSecure }: { cookieSecure: boolean }) {
   const router = Router()
@@ -40,6 +49,19 @@ export function authRoutes(auth: AuthService, { cookieSecure }: { cookieSecure: 
 
   router.put('/password', requireUser(auth), createChangePasswordLimit(), async (req, res) => {
     const token = await auth.changePassword(currentUser(res).id, changePasswordBody.parse(req.body))
+    setSession(res, token).status(204).end()
+  })
+
+  router.post('/forgot-password', createForgotPasswordLimit(), (req, res) => {
+    const { email } = forgotPasswordBody.parse(req.body)
+    if (!auth.canSendEmail()) throw new UserError(503, 'This site cannot send emails yet, so passwords cannot be reset.')
+    // Not awaited: the answer and its timing must not tell whether this email has an account.
+    void auth.sendPasswordReset(email).catch(logError)
+    res.status(204).end()
+  })
+
+  router.post('/reset-password', async (req, res) => {
+    const token = await auth.resetPassword(resetPasswordBody.parse(req.body))
     setSession(res, token).status(204).end()
   })
 

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { send } from '@/lib/client-api'
 import { useAction } from '@/lib/use-action'
+import { PasswordField } from './password-field'
 
 export function ChangePasswordForm({ email }: { email: string }) {
   const { busy, error, run } = useAction()
@@ -25,19 +26,16 @@ export function ChangePasswordForm({ email }: { email: string }) {
     >
       {/* Tells password managers which account this is. */}
       <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
-      <label>
-        <span className="required">Current password</span>
-        <input name="currentPassword" type="password" autoComplete="current-password" required />
-      </label>
-      <label>
-        <span className="required">New password</span>
-        <input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={200} required />
-        <small>At least 8 characters</small>
-      </label>
-      <label>
-        <span className="required">New password again</span>
-        <input name="repeat" type="password" autoComplete="new-password" required />
-      </label>
+      <PasswordField label="Current password" name="currentPassword" autoComplete="current-password" />
+      <PasswordField
+        label="New password"
+        name="newPassword"
+        autoComplete="new-password"
+        minLength={8}
+        maxLength={200}
+        hint="At least 8 characters"
+      />
+      <PasswordField label="New password again" name="repeat" autoComplete="new-password" />
       <p className="muted">Changing your password logs you out on all your other devices.</p>
       {error && <p role="alert">{error}</p>}
       {done && (

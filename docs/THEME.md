@@ -101,6 +101,7 @@ Use these parts in this order:
 | Settings of the whole account | A `Container` on `/settings`, which opens from the account menu |
 | A choice that needs explaining | A `fieldset` with `<label className="choice">` around each radio button |
 | A field that must be filled in | `required` on the field, and `<span className="required">` around its name for the red star. Not on the login form. |
+| A password | `PasswordField`, which has the eye button and the star |
 | Two short fields on one line | `<div className="side-by-side">` around the labels. On a phone they go below each other. |
 | Facts about one thing | `<dl className="facts">`, with a name above each value |
 | Lines of a log | `LogLine` inside `<div className="log">` |

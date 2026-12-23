@@ -41,7 +41,7 @@ describe('login and signup forms', () => {
     submit('Log in')
     expect((await screen.findByRole('alert')).textContent).toBe('Wrong email or password')
     expect(router.replace).not.toHaveBeenCalled()
-    expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Log in' }).disabled).toBe(false)
   })
 
   it('never puts the password in the address bar if JavaScript has not loaded yet', () => {

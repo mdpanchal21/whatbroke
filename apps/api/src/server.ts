@@ -5,6 +5,7 @@ import { createDatabase } from './database/database.js'
 import { createLogSaver } from './modules/saved-logs/log-saver.js'
 import { deleteExpired } from './modules/saved-logs/saved-logs.service.js'
 import { logError } from './shared/errors.js'
+import { createMailer } from './shared/mailer.js'
 import { awsGateway, demoGateway } from './aws/gateway.js'
 
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 })
@@ -22,6 +23,8 @@ const options = {
   demo: config.DEMO_MODE ? demoGateway(config.DEMO_LOG_FILE) : null,
   principalArn: config.WHATBROKE_PRINCIPAL_ARN,
   cookieSecure: config.COOKIE_SECURE,
+  mailer: createMailer(config),
+  appUrl: config.APP_URL,
 }
 const services = createServices(db, options)
 const app = createApp(db, options, services)

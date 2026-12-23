@@ -12,6 +12,12 @@ describe('settings', () => {
       WHATBROKE_PRINCIPAL_ARN: '',
       DEMO_MODE: false,
       DEMO_LOG_FILE: '',
+      APP_URL: 'http://localhost:3100',
+      SMTP_HOST: '',
+      SMTP_PORT: 587,
+      SMTP_USER: '',
+      SMTP_PASSWORD: '',
+      MAIL_FROM: '',
     })
   })
 
@@ -25,6 +31,9 @@ describe('settings', () => {
   it.each([
     ['no database', {}],
     ['a port that is not a number', { DATABASE_URL, PORT: 'abc' }],
+    ['an email account without a password', { DATABASE_URL, SMTP_HOST: 'smtp.test', SMTP_USER: 'a@test.dev' }],
+    ['an email account without a sender', { DATABASE_URL, SMTP_HOST: 'smtp.test', SMTP_USER: 'apikey', SMTP_PASSWORD: 'x' }],
+    ['a website address that is not a link', { DATABASE_URL, APP_URL: 'javascript:alert(1)' }],
     ['a broken ARN', { DATABASE_URL, WHATBROKE_PRINCIPAL_ARN: 'my-user' }],
   ])('refuses to start with %s', (_, env) => {
     expect(() => configSchema.parse(env)).toThrow()

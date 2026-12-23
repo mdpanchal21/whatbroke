@@ -6,7 +6,7 @@ import helmet from 'helmet'
 import type { Database } from './database/database.js'
 import { requireUser } from './modules/auth/auth.middleware.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
-import { createAuthService } from './modules/auth/auth.service.js'
+import { createAuthService, type AuthOptions } from './modules/auth/auth.service.js'
 import { connectionsRoutes } from './modules/connections/connections.routes.js'
 import { createConnectionsService, type ConnectionOptions } from './modules/connections/connections.service.js'
 import { problemsRoutes } from './modules/problems/problems.routes.js'
@@ -18,11 +18,12 @@ import { errorHandler, logError, UserError } from './shared/errors.js'
 
 const TEMPLATE = fileURLToPath(new URL('../../../aws/connect-template.json', import.meta.url))
 
-export type AppOptions = ConnectionOptions & { cookieSecure: boolean }
+type ServiceOptions = ConnectionOptions & AuthOptions
+export type AppOptions = ServiceOptions & { cookieSecure: boolean }
 
 /** Everything the app can do, without the web part. The background worker uses the same services. */
-export const createServices = (db: Database, options: ConnectionOptions) => ({
-  auth: createAuthService(db),
+export const createServices = (db: Database, options: ServiceOptions) => ({
+  auth: createAuthService(db, options),
   connections: createConnectionsService(db, options),
   savedLogs: createSavedLogsService(db),
   servers: createServersService(db, options),
