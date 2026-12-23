@@ -8,6 +8,7 @@ Start here. This file explains the project to a new developer or AI agent.
 | [docs/PLAN.md](docs/PLAN.md) | How will we build it, which edge cases must it handle, and what is in the backlog? |
 | [docs/DONE.md](docs/DONE.md) | What is finished, and how was it checked? |
 | [docs/AWS-TEST.md](docs/AWS-TEST.md) | How do I prove it works, and is safe, on real AWS? |
+| [docs/THEME.md](docs/THEME.md) | How should every page look, and which parts do I use? |
 | [docs/SETUP.md](docs/SETUP.md) | How do I run it, with Docker or without? |
 
 ## The project in one minute
@@ -136,6 +137,7 @@ we were too far behind. `rotated=1` means the file was replaced or emptied.
 - API code is grouped by feature in `apps/api/src/modules`. `*.routes.ts` handles the request and reply, `*.service.ts`
   holds the logic and database queries, and `*.validation.ts` checks the input. Services never use Express.
 - `UserError` messages are shown to users. Other errors are logged and hidden.
+- Read `docs/THEME.md` before adding or changing a page.
 - Read `apps/web/AGENTS.md` before web changes. This Next.js version differs from older ones.
 - Run `npm run lint` and `npm run format` before a commit. ESLint uses its own TypeScript 6 from the project root,
   because its TypeScript support doesn't work with version 7 yet. The apps build with version 7.

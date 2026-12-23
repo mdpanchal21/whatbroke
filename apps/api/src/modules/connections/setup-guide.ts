@@ -2,15 +2,18 @@ import PDFDocument from 'pdfkit'
 
 export type GuideValues = { region: string; externalId: string; principalArn: string }
 
+// The light colours from docs/THEME.md.
 const COLOR = {
-  brand: '#0b6272',
-  tint: '#e8f2f4',
-  text: '#172023',
-  muted: '#566367',
-  line: '#d5dcde',
-  good: '#1c6b3c',
-  goodTint: '#e9f5ed',
-  bad: '#a8261c',
+  bar: '#232f3e',
+  accent: '#ff9900',
+  link: '#0a5fb0',
+  tint: '#f2f3f3',
+  text: '#16191f',
+  muted: '#545b64',
+  line: '#d5dbdb',
+  good: '#1d6b22',
+  goodTint: '#ebf5ec',
+  bad: '#b3261e',
   badTint: '#fbecea',
 }
 const MARGIN = 50
@@ -47,14 +50,14 @@ export function buildSetupGuide({ region, externalId, principalArn }: GuideValue
   const heading = (text: string, keepWith = 60) => {
     bulletLeft = MARGIN
     need(keepWith)
-    doc.font(BOLD).fontSize(15).fillColor(COLOR.brand).text(text, MARGIN, doc.y, { width: WIDTH })
+    doc.font(BOLD).fontSize(15).fillColor(COLOR.bar).text(text, MARGIN, doc.y, { width: WIDTH })
     doc.moveDown(0.5)
   }
   const stepHeading = (number: number, text: string) => {
     bulletLeft = TEXT_LEFT
     need(90)
     const y = doc.y
-    doc.circle(MARGIN + 12, y + 9, 12).fill(COLOR.brand)
+    doc.circle(MARGIN + 12, y + 9, 12).fill(COLOR.bar)
     doc
       .font(BOLD)
       .fontSize(12)
@@ -72,8 +75,8 @@ export function buildSetupGuide({ region, externalId, principalArn }: GuideValue
     const options = { width: MARGIN + WIDTH - bulletLeft - 14, lineGap: 2 }
     need(doc.heightOfString(text, options) + 4)
     const y = doc.y
-    doc.circle(bulletLeft + 3, y + 5, 1.8).fill(COLOR.brand)
-    doc.fillColor(link ? COLOR.brand : COLOR.text)
+    doc.circle(bulletLeft + 3, y + 5, 1.8).fill(COLOR.bar)
+    doc.fillColor(link ? COLOR.link : COLOR.text)
     doc.text(text, bulletLeft + 14, y, { ...options, link, underline: link !== undefined })
     doc.y += 4
   }
@@ -89,7 +92,7 @@ export function buildSetupGuide({ region, externalId, principalArn }: GuideValue
     doc
       .font(BOLD)
       .fontSize(9)
-      .fillColor(COLOR.brand)
+      .fillColor(COLOR.bar)
       .text(label, TEXT_LEFT + 12, y + 8, inner)
     doc
       .font(CODE)
@@ -106,7 +109,8 @@ export function buildSetupGuide({ region, externalId, principalArn }: GuideValue
   }
 
   // Title
-  doc.rect(0, 0, 595.28, 118).fill(COLOR.brand)
+  doc.rect(0, 0, 595.28, 114).fill(COLOR.bar)
+  doc.rect(0, 114, 595.28, 4).fill(COLOR.accent)
   doc.font(BOLD).fontSize(24).fillColor('white').text('Connect your AWS account', MARGIN, 34)
   doc.font(BODY).fontSize(11.5).text('WhatBroke setup guide: see your server logs in the browser, without SSH.', MARGIN, 68)
   doc.y = 138
@@ -269,8 +273,8 @@ export function buildSetupGuide({ region, externalId, principalArn }: GuideValue
     doc.switchToPage(page)
     doc.page.margins.bottom = 0 // otherwise writing this low adds a page
     doc.font(BODY).fontSize(9).fillColor(COLOR.muted)
-    doc.text('WhatBroke setup guide', MARGIN, 805, { width: WIDTH / 2, lineBreak: false })
-    doc.text(`Page ${page + 1} of ${count}`, MARGIN + WIDTH / 2, 805, { width: WIDTH / 2, align: 'right', lineBreak: false })
+    doc.text('WhatBroke is not affiliated with Amazon Web Services.', MARGIN, 805, { width: WIDTH - 80, lineBreak: false })
+    doc.text(`Page ${page + 1} of ${count}`, MARGIN + WIDTH - 80, 805, { width: 80, align: 'right', lineBreak: false })
   }
   doc.end()
   return finished

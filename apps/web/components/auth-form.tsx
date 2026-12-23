@@ -10,8 +10,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const signup = mode === 'signup'
 
   return (
-    <main className="narrow">
-      <h1>{signup ? 'Create your account' : 'Log in'}</h1>
+    <>
+      <h1 className="form-title">{signup ? 'Create your account' : 'Log in'}</h1>
       <form
         // POST keeps the password out of the URL if this is submitted before the page has loaded.
         method="post"
@@ -49,6 +49,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         {signup ? 'Already have an account? ' : 'New here? '}
         <Link href={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'}</Link>
       </p>
-    </main>
+    </>
   )
 }

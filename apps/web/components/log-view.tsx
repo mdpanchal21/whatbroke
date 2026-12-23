@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveLog, type Entry } from '@/lib/use-live-log'
+import { StatusIcon } from './status'
 
 // "ERROR", "level=fatal" and "TypeError: ..." count as problems. "0 errors" doesn't.
 const LEVEL = /\b(error|fatal|critical|panic|severe)\b/i
@@ -52,6 +53,7 @@ export function LogView({ serverId }: { serverId: string }) {
           onChange={(e) => setSearch(e.target.value)}
         />
         <span className={`status ${status === 'Live' ? 'online' : ''}`} role="status">
+          <StatusIcon kind={status === 'Live' ? 'good' : 'waiting'} />
           {status}
         </span>
       </div>
@@ -68,7 +70,9 @@ export function LogView({ serverId }: { serverId: string }) {
         </div>
       )}
       {entries && (
-        <p className="muted">{query ? `${shown.length} of ${entries.length} lines match` : `${entries.length} lines loaded`}</p>
+        <p className="muted log-count">
+          {query ? `${shown.length} of ${entries.length} lines match` : `${entries.length} lines loaded`}
+        </p>
       )}
       {entries?.length === 0 && <p className="notice">The log file is empty. New lines will appear here.</p>}
       {shown.length > 0 && (

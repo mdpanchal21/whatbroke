@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CodeForm, ConnectionActions, CopyValue } from '@/components/actions'
+import { Breadcrumbs, Container, PageHeader } from '@/components/layout'
 import { Status } from '@/components/status'
 import { load } from '@/lib/server-api'
 import type { Connection } from '@/lib/types'
@@ -12,12 +13,14 @@ export default async function ConnectionPage({ params }: { params: Promise<{ id:
   const demo = c.kind === 'demo'
   return (
     <>
-      <h1>
-        {c.name} <Status value={c.status} />
-      </h1>
+      <Breadcrumbs items={[{ text: 'Connections', href: '/connections' }, { text: c.name }]} />
+      <PageHeader
+        title={c.name}
+        description={<Status value={c.status} />}
+        actions={<ConnectionActions id={c.id} demo={demo} canRefresh={c.status !== 'pending'} />}
+      />
       {demo && <p className="notice">This is a sample app running on this computer. It is not connected to AWS.</p>}
       {c.status === 'pending' ? <Setup connection={c} principalArn={principalArn} /> : <Servers connection={c} />}
-      <ConnectionActions id={c.id} demo={demo} canRefresh={c.status !== 'pending'} />
     </>
   )
 }
@@ -32,22 +35,20 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
     )
   }
   return (
-    <ol className="steps">
-      <li>
-        <h2>Tag your server</h2>
+    <>
+      <Container title="Step 1: Tag your server">
         <p>
           In EC2, add the tag <code>WhatBroke</code> with the value <code>true</code> to each server you want to see. The
           server&apos;s own IAM role also needs the AWS policy <code>AmazonSSMManagedInstanceCore</code>.
         </p>
-      </li>
-      <li>
-        <h2>Create the read-only access</h2>
+      </Container>
+      <Container title="Step 2: Create the read-only access">
         <p>
           Download both files. The <strong>setup guide</strong> explains every step and has your values filled in. The{' '}
           <strong>AWS template</strong> is the file you upload to AWS.
         </p>
         <div className="row">
-          <a className="button primary" href={`/api/connections/${c.id}/setup-guide.pdf`}>
+          <a className="button" href={`/api/connections/${c.id}/setup-guide.pdf`}>
             Download setup guide (PDF)
           </a>
           <a className="button" href="/api/connect-template.json">
@@ -67,15 +68,14 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
         </p>
         <CopyValue label="ExternalId" value={c.externalId} />
         <CopyValue label="WhatBrokePrincipalArn" value={principalArn} />
-      </li>
-      <li>
-        <h2>Paste the connection code</h2>
+      </Container>
+      <Container title="Step 3: Paste the connection code">
         <p>
           When the stack says CREATE_COMPLETE, open its Outputs tab and copy <code>ConnectionCode</code>. It contains no secret.
         </p>
         <CodeForm id={c.id} />
-      </li>
-    </ol>
+      </Container>
+    </>
   )
 }
 
@@ -91,18 +91,38 @@ function Servers({ connection: c }: { connection: Connection }) {
           wait a few minutes, then check again.
         </p>
       ) : (
-        <ul className="list">
-          {c.servers.map((s) => (
-            <li key={s.id}>
-              <span>{s.name || s.instanceId}</span>
-              <code className="muted">{s.instanceId}</code>
-              <Status value={s.online ? 'online' : 'offline'} />
-              <Link className="button" href={`/servers/${s.id}`} aria-label={`View log of ${s.name || s.instanceId}`}>
-                View log
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Container title="Servers" count={c.servers.length} table>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th className="wide-only">Instance ID</th>
+                <th>Status</th>
+                <th>
+                  <span className="hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.servers.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.name || s.instanceId}</td>
+                  <td className="wide-only">
+                    <code>{s.instanceId}</code>
+                  </td>
+                  <td>
+                    <Status value={s.online ? 'online' : 'offline'} />
+                  </td>
+                  <td className="actions">
+                    <Link className="button" href={`/servers/${s.id}`} aria-label={`View log of ${s.name || s.instanceId}`}>
+                      View log
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Container>
       )}
     </>
   )

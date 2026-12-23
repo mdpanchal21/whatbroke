@@ -2,6 +2,17 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Theme
+
+- A look that is familiar to AWS console users: navy top bar, white boxes, tables and one orange main button.
+- Light and dark mode, following the computer's setting or the button in the top bar.
+- Breadcrumbs, and status labels with an icon and a word.
+- The footer and the PDF say that WhatBroke is not affiliated with Amazon Web Services.
+- [THEME.md](THEME.md) explains the colours, page parts and rules for new pages.
+
+**Checked:** 49 website tests, including text contrast in both modes. The main pages were viewed in Chrome at desktop size, and the
+server and log pages also at phone size. There were no browser errors, so the security headers block nothing we need.
+
 ## Code quality, folders and security headers
 
 - ESLint and Prettier for the whole project: `npm run lint` and `npm run format`.

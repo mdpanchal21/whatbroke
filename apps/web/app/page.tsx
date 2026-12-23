@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { PublicPage } from '@/components/layout'
 import { isLoggedIn } from '@/lib/server-api'
 
 export default async function Home() {
   if (await isLoggedIn()) redirect('/connections')
   return (
-    <main className="narrow">
+    <PublicPage>
       <h1>See your EC2 logs in the browser</h1>
       <p>
         Connect your AWS account and read your app&apos;s log file without SSH keys, open ports or anything new to install. We can
@@ -19,6 +20,6 @@ export default async function Home() {
           Log in
         </Link>
       </div>
-    </main>
+    </PublicPage>
   )
 }

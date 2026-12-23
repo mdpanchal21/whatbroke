@@ -96,4 +96,5 @@ docs        Scope, plan, progress and setup
 - [docs/PLAN.md](docs/PLAN.md): overall plan, edge cases and backlog
 - [docs/AWS-TEST.md](docs/AWS-TEST.md): how to test on a real AWS account
 - [docs/DONE.md](docs/DONE.md): what is finished and how it was checked
+- [docs/THEME.md](docs/THEME.md): colours, page parts and design rules
 - [docs/SETUP.md](docs/SETUP.md): setup with or without Docker, tests and troubleshooting
