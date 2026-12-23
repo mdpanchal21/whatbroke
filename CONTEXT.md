@@ -55,7 +55,7 @@ Don't reopen these without a new reason.
 | The external ID always comes from our database | Otherwise a user could paste another customer's role and read their logs. |
 | Live updates ask again every few seconds | Simpler than an open connection, and SSM commands can't stream anyway |
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
-| Saving logs is off by default | Log lines can hold private data, so the user decides. Turning it off asks whether to keep the saved lines. |
+| The user chooses about saving logs while connecting | Log lines can hold private data, so nothing is chosen in advance. It can be changed in the connection's settings. Turning it off asks whether to keep the saved lines. |
 | Saved lines are deleted after 7 days, or above 20 MB per server | The database can't fill up, and old private data doesn't pile up |
 | The background worker runs inside the API | No extra service to run. Its state is in PostgreSQL, so restarts and several copies are safe. |
 | Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
@@ -99,7 +99,7 @@ Don't reopen these without a new reason.
 | `POST /connections/demo` | Open the demo |
 | `GET /connections/:id`, `DELETE /connections/:id` | View, remove |
 | `GET /connections/:id/setup-guide.pdf` | Setup steps with this connection's values filled in |
-| `POST /connections/:id/connect` | Check a connection code and save the servers |
+| `POST /connections/:id/connect` | Check a connection code and save the servers. `saveLogs` turns saving logs on or off. |
 | `POST /connections/:id/refresh` | Ask AWS for the servers again |
 | `PUT /connections/:id/save-logs` | Turn saving on, or off with `keep` true or false for the lines saved so far |
 | `GET /servers/:id` | One server |

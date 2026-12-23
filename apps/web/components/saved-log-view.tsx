@@ -88,7 +88,7 @@ export function SavedLogView({ serverId, name, connectionId }: { serverId: strin
   }
 
   const filtered = Boolean(page?.search || page?.hours)
-  const settings = <Link href={`/connections/${connectionId}`}>connection page</Link>
+  const settings = <Link href={`/connections/${connectionId}/settings`}>connection&apos;s settings</Link>
   return (
     <section aria-label="Saved log">
       <div className="row log-bar">
@@ -127,7 +127,7 @@ export function SavedLogView({ serverId, name, connectionId }: { serverId: strin
       {page && page.lines.length > 0 && !page.saving && (
         <p className="notice">
           Saving is off, so nothing new is added here. The lines you kept are deleted 7 days after they were saved. You can turn
-          saving on again on the {settings}.
+          saving on again in the {settings}.
         </p>
       )}
       {page?.lines.length === 0 && (
@@ -137,7 +137,7 @@ export function SavedLogView({ serverId, name, connectionId }: { serverId: strin
           ) : page.saving ? (
             'Nothing is saved yet. New lines show up here about 30 seconds after your app writes them. Choose Refresh to look again.'
           ) : (
-            <>Nothing is saved for this server. Turn on Save logs on the {settings}.</>
+            <>Nothing is saved for this server. Turn on Save logs in the {settings}.</>
           )}
         </p>
       )}

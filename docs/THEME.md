@@ -95,7 +95,9 @@ Use these parts in this order:
 | Online, connected and similar | `Status`. Add new words there, not in the page. |
 | Turn something on or off | `<button className="switch" role="switch">`, with its label next to it |
 | A question with more than yes or no | A `dialog`, with Cancel first and the safest choice as the main button |
-| Two views of the same thing | `<nav className="tabs">` with links. `ServerPage` shows how. |
+| Two views of the same thing | `<nav className="tabs">` with links. `ServerPage` and `ConnectionPage` show how. |
+| Settings of something | Its own **Settings** tab, never mixed with the main content |
+| A choice that needs explaining | A `fieldset` with `<label className="choice">` around each radio button |
 | Lines of a log | `LogLine` inside `<div className="log">` |
 | A value to copy | `CopyValue` |
 

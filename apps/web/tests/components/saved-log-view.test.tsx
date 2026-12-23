@@ -81,7 +81,7 @@ describe('saved log page', () => {
     answer(200, page([], { saving }))
     open()
     expect((await screen.findByText(new RegExp(text))).textContent).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'connection page' }) === null).toBe(saving)
+    expect(screen.queryByRole('link', { name: /settings/ }) === null).toBe(saving)
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete saved logs' }).disabled).toBe(true)
   })
 

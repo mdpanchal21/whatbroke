@@ -20,7 +20,7 @@ browser instead, using AWS access that can read one file and nothing else on the
 | Demo mode, no AWS account needed | Done |
 | Last 200 log lines in the browser | Built, tested with simulated AWS replies |
 | Live updates, pause, search and highlighted errors | Built, tested with simulated AWS replies |
-| Save logs in the background, off by default, kept for 7 days | Built, tested with a simulated AWS |
+| Save logs in the background if you choose to, kept for 7 days | Built, tested with a simulated AWS |
 | View, search and delete saved logs | Built, tested with a simulated AWS |
 | Error grouping, Slack and email alerts | Later |
 | Server health, AWS costs, change history, AI summary | Later |

@@ -37,8 +37,8 @@ export function connectionsRoutes(
 
   router.post('/:id/connect', async (req, res) => {
     const connection = await connections.find(currentUser(res).id, req.params.id)
-    const { code } = connectBody.parse(req.body)
-    const connected = await connections.connect(connection, code)
+    const { code, saveLogs } = connectBody.parse(req.body)
+    const connected = await connections.connect(connection, code, saveLogs)
     await savedLogs.startFresh(connection.id)
     res.json({ connection: connected })
   })

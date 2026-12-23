@@ -20,6 +20,9 @@ export type Saved = {
   problems: { instanceId: string; name: string; message: string }[]
 }
 
+/** What the API sends for one connection. */
+export type ConnectionData = { connection: Connection; principalArn: string; saved: Saved }
+
 export type ServerDetails = {
   id: string
   instanceId: string

@@ -6,7 +6,7 @@ import { FIRST_READ, type LogChunk } from '../../src/aws/log-output.js'
 import { awsConnections, savedLogLines, servers, users } from '../../src/database/schema.js'
 import { createLogSaver } from '../../src/modules/saved-logs/log-saver.js'
 import { UserError } from '../../src/shared/errors.js'
-import { chunk, connect, fakeServer, login, options, sameUser } from '../helpers/app.js'
+import { chunk, CODE, connect, createConnection, fakeServer, login, options, sameUser } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
 const { db, close } = await createTestDatabase()
@@ -58,6 +58,18 @@ describe('saving in the background', () => {
     expect(await saved()).toEqual(['one', 'two'])
     const { body } = await agent.get(`/connections/${id}`)
     expect(body.saved).toEqual({ lines: 2, secondsSinceRead: expect.any(Number), problems: [] })
+  })
+
+  it('starts by itself when the user says yes while connecting', async () => {
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
+    await agent.post(`/connections/${id}/connect`).send({ code: CODE, saveLogs: true })
+    readLog.mockResolvedValueOnce(at(10, ['old']))
+    await newWorker().runOnce()
+    await makeAllDue()
+    readLog.mockResolvedValueOnce(at(20, ['new']))
+    await newWorker().runOnce()
+    expect(await saved()).toEqual(['new'])
   })
 
   it('reads a quiet log every 30 seconds and a busy one every 5', async () => {

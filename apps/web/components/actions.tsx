@@ -130,7 +130,10 @@ export function CodeForm({ id }: { id: string }) {
         e.preventDefault()
         const form = new FormData(e.currentTarget)
         void run(async () => {
-          await send('POST', `/connections/${id}/connect`, { code: form.get('code') })
+          await send('POST', `/connections/${id}/connect`, {
+            code: form.get('code'),
+            saveLogs: form.get('saveLogs') === 'yes',
+          })
           router.refresh()
         })
       }}
@@ -139,6 +142,27 @@ export function CodeForm({ id }: { id: string }) {
         Connection code
         <textarea name="code" rows={3} placeholder="whatbroke1|…" spellCheck={false} required />
       </label>
+      <fieldset>
+        <legend>Save logs?</legend>
+        <label className="choice">
+          <input type="radio" name="saveLogs" value="yes" required />
+          <span>
+            Yes, save new log lines for 7 days
+            <small>
+              Look back at what happened, even if nobody was watching. We read each server about every 30 seconds, and hide what
+              looks like a password, token, key or email before saving. That can&apos;t catch everything.
+            </small>
+          </span>
+        </label>
+        <label className="choice">
+          <input type="radio" name="saveLogs" value="no" required />
+          <span>
+            No, only show the live log
+            <small>Log lines are never stored in our database. We read your server only while you look at its log.</small>
+          </span>
+        </label>
+        <small>You can change this at any time in the connection&apos;s settings.</small>
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={busy}>
         {busy ? 'Checking with AWS…' : 'Test and connect'}

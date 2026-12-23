@@ -5,7 +5,7 @@ import type { Gateway } from '../../src/aws/gateway.js'
 import { FIRST_READ, type Cursor, type LogChunk } from '../../src/aws/log-output.js'
 import { awsConnections, savedLogLines, savedLogPositions } from '../../src/database/schema.js'
 import { createSavedLogsService, deleteExpired, type Source } from '../../src/modules/saved-logs/saved-logs.service.js'
-import { chunk, CODE, connect, fakeServer, login, options } from '../helpers/app.js'
+import { chunk, CODE, connect, createConnection, fakeServer, login, options } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
 const { db, close } = await createTestDatabase()
@@ -45,6 +45,19 @@ describe('PUT /connections/:id/save-logs', () => {
     await agent.get(`/servers/${serverId}/log`)
     expect(readLog).toHaveBeenCalledTimes(1)
     expect(await db.$count(savedLogPositions, eq(savedLogPositions.connectionId, id))).toBe(0)
+  })
+
+  it('can already be chosen while connecting, but must be a clear yes', async () => {
+    const agent = await login(app)
+    const connectWith = async (saveLogs?: unknown) => {
+      const { id } = await createConnection(agent)
+      const res = await agent.post(`/connections/${id}/connect`).send({ code: CODE, saveLogs })
+      return res.body.connection?.saveLogs ?? res.status
+    }
+    expect(await connectWith(true)).toBe(true)
+    expect(await connectWith(false)).toBe(false)
+    expect(await connectWith()).toBe(false)
+    expect(await connectWith('yes')).toBe(400)
   })
 
   it('turns on, and the log page itself still saves nothing', async () => {

@@ -32,15 +32,30 @@ describe('buttons and forms', () => {
     expect(lastRequest()).toEqual(['POST', '/api/connections', { name: 'Production', region: 'eu-west-1' }])
   })
 
-  it('sends the connection code, and keeps it in the box when AWS refuses', async () => {
+  it('asks about saving logs without choosing for the user', async () => {
+    render(<CodeForm id="c-1" />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'whatbroke1|x' } })
+    const form = document.querySelector('form')!
+    expect(form.checkValidity()).toBe(false)
+    fireEvent.click(screen.getByRole('radio', { name: /^No, only/ }))
+    expect(form.checkValidity()).toBe(true)
+    answer(200, { connection: { id: 'c-1' } })
+    click('Test and connect')
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled())
+    expect(lastRequest()[2]).toEqual({ code: 'whatbroke1|x', saveLogs: false })
+  })
+
+  it('sends the connection code, and keeps the answers when AWS refuses', async () => {
     answer(400, { error: 'AWS refused access.' })
     render(<CodeForm id="c-1" />)
     const box = screen.getByRole<HTMLTextAreaElement>('textbox')
     fireEvent.change(box, { target: { value: 'whatbroke1|x' } })
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes, save/ }))
     click('Test and connect')
     expect((await screen.findByRole('alert')).textContent).toBe('AWS refused access.')
-    expect(lastRequest()).toEqual(['POST', '/api/connections/c-1/connect', { code: 'whatbroke1|x' }])
+    expect(lastRequest()).toEqual(['POST', '/api/connections/c-1/connect', { code: 'whatbroke1|x', saveLogs: true }])
     expect(box.value).toBe('whatbroke1|x')
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Yes, save/ }).checked).toBe(true)
     expect(router.refresh).not.toHaveBeenCalled()
   })
 

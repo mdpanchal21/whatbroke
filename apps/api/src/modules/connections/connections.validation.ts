@@ -7,6 +7,7 @@ export const createConnectionBody = z.object({
 })
 export const connectBody = z.object({
   code: z.string('Paste the connection code').max(2000, 'That connection code is too long'),
+  saveLogs: z.boolean('Choose whether to save logs').optional(), // without an answer nothing changes, and it starts as off
 })
 
 /** Turning saving off must say what happens to the lines saved so far. */

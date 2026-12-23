@@ -45,7 +45,13 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
    * Saves a successful check: the connection's details and the servers AWS returned. All of it, or nothing.
    * With `onlyIf`, an answer that came too late is dropped, because the user connected again in the meantime.
    */
-  const save = (userId: string, id: string, found: FoundServer[], details?: ConnectionDetails, onlyIf?: SQL) =>
+  const save = (
+    userId: string,
+    id: string,
+    found: FoundServer[],
+    details?: ConnectionDetails & { saveLogs?: boolean },
+    onlyIf?: SQL,
+  ) =>
     db.transaction(async (tx) => {
       const updated = await tx
         .update(awsConnections)
@@ -114,12 +120,12 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
     },
 
     /** Checks a connection code with AWS, then saves it and the servers it gives access to. */
-    async connect({ id, userId, kind, externalId }: Connection, code: string) {
+    async connect({ id, userId, kind, externalId }: Connection, code: string, saveLogs?: boolean) {
       if (kind !== 'aws') throw new UserError(400, 'The demo connection does not use a code')
       const details = parseConnectionCode(code)
       // The external ID always comes from our database, never from the user. That stops
       // someone from pasting another customer's role and reading that customer's logs.
-      await save(userId, id, await aws.listServers({ ...details, externalId }), details)
+      await save(userId, id, await aws.listServers({ ...details, externalId }), { ...details, saveLogs })
       return view(userId, id)
     },
 

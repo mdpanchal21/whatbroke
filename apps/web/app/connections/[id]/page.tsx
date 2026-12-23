@@ -1,37 +1,22 @@
 import Link from 'next/link'
-import { CodeForm, ConnectionActions, CopyValue } from '@/components/actions'
-import { SaveLogsSwitch } from '@/components/save-logs-switch'
-import { Breadcrumbs, Container, PageHeader } from '@/components/layout'
+import { CodeForm, CopyValue } from '@/components/actions'
+import { ConnectionPage } from '@/components/connection-page'
+import { Container } from '@/components/layout'
 import { Status } from '@/components/status'
 import { load } from '@/lib/server-api'
-import type { Connection, Saved } from '@/lib/types'
+import type { Connection, ConnectionData } from '@/lib/types'
 
-type Data = { connection: Connection; principalArn: string; saved: Saved }
-
-export default async function ConnectionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ServersPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { connection: c, principalArn, saved } = await load<Data>(`/connections/${encodeURIComponent(id)}`)
-  const demo = c.kind === 'demo'
+  const { connection: c, principalArn, saved } = await load<ConnectionData>(`/connections/${encodeURIComponent(id)}`)
   return (
-    <>
-      <Breadcrumbs items={[{ text: 'Connections', href: '/connections' }, { text: c.name }]} />
-      <PageHeader
-        title={c.name}
-        description={<Status value={c.status} />}
-        actions={<ConnectionActions id={c.id} demo={demo} canRefresh={c.status !== 'pending'} />}
-      />
-      {demo && <p className="notice">This is a sample app running on this computer. It is not connected to AWS.</p>}
+    <ConnectionPage connection={c} view="servers">
       {c.status === 'pending' ? (
         <Setup connection={c} principalArn={principalArn} />
       ) : (
-        <>
-          <Servers connection={c} />
-          <Container title="Save logs">
-            <SaveLogsSwitch id={c.id} on={c.saveLogs} saved={saved} anyOnline={c.servers.some((s) => s.online)} />
-          </Container>
-        </>
+        <Servers connection={c} notSaving={c.saveLogs ? saved.problems.length : 0} />
       )}
-    </>
+    </ConnectionPage>
   )
 }
 
@@ -79,7 +64,7 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
         <CopyValue label="ExternalId" value={c.externalId} />
         <CopyValue label="WhatBrokePrincipalArn" value={principalArn} />
       </Container>
-      <Container title="Step 3: Paste the connection code">
+      <Container title="Step 3: Connect">
         <p>
           When the stack says CREATE_COMPLETE, open its Outputs tab and copy <code>ConnectionCode</code>. It contains no secret.
         </p>
@@ -89,12 +74,21 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
   )
 }
 
-function Servers({ connection: c }: { connection: Connection }) {
+function Servers({ connection: c, notSaving }: { connection: Connection; notSaving: number }) {
+  const settings = `/connections/${c.id}/settings`
   return (
     <>
       <p>
         Log file: <code>{c.logPath}</code>
+        <br />
+        Save logs: {c.saveLogs ? 'On' : 'Off'} (<Link href={settings}>change in Settings</Link>)
       </p>
+      {notSaving > 0 && (
+        <p className="notice" role="alert">
+          The logs of {notSaving === 1 ? '1 server' : `${notSaving} servers`} can&apos;t be saved right now.{' '}
+          <Link href={settings}>See why</Link>
+        </p>
+      )}
       {c.servers.length === 0 ? (
         <p className="notice">
           Connected, but no servers were found. Add the tag <code>WhatBroke</code> = <code>true</code> to a server in {c.region},

@@ -2,6 +2,16 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Saving logs is chosen while connecting
+
+- The last setup step asks "Save logs?" and explains both answers. Nothing is chosen in advance.
+- With yes, saving starts as soon as the connection is finished.
+- A finished connection has two tabs, **Servers** and **Settings**. The save logs switch is in Settings.
+- The Servers tab shows if saving is on, and warns when a server's log can't be saved.
+
+**Checked:** 173 API tests, 70 website tests, linting, type checks and a production build. The whole flow was also tried in
+Chrome against a simulated AWS.
+
 ## Saved logs page
 
 - A server page has two tabs. **Live** reads the server, as before. **Saved** shows what is in our database.
