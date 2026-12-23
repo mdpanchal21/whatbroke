@@ -95,6 +95,8 @@ Use these parts in this order:
 | Online, connected and similar | `Status`. Add new words there, not in the page. |
 | Turn something on or off | `<button className="switch" role="switch">`, with its label next to it |
 | A question with more than yes or no | A `dialog`, with Cancel first and the safest choice as the main button |
+| Two views of the same thing | `<nav className="tabs">` with links. `ServerPage` shows how. |
+| Lines of a log | `LogLine` inside `<div className="log">` |
 | A value to copy | `CopyValue` |
 
 ## Words

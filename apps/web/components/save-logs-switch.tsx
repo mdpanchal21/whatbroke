@@ -70,7 +70,8 @@ export function SaveLogsSwitch({ id, on, saved, anyOnline }: Props) {
         {on
           ? 'New log lines are saved all the time, even when nobody has WhatBroke open. Saving pauses if you do not log in for 30 days.'
           : 'Nothing new is saved. Logs are only read from your server while you look at them.'}{' '}
-        Saved lines are deleted after 7 days, or sooner if a server has more than 20 MB.
+        To see saved lines, open a server&apos;s log and choose Saved. They are deleted after 7 days, or sooner if a server has
+        more than 20 MB.
       </p>
       <p className="muted">
         We hide what looks like a password, token, key or email before saving, but we can&apos;t catch everything. Saving runs a

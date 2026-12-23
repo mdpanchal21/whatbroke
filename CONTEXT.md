@@ -82,6 +82,7 @@ Don't reopen these without a new reason.
 | `apps/api/drizzle/` | Migrations that Drizzle generates from `schema.ts`. Never edit them by hand. |
 | `apps/web/app/` | Next.js pages |
 | `apps/web/components/log-view.tsx`, `lib/use-live-log.ts` | The live log page |
+| `apps/web/components/saved-log-view.tsx` | The saved log page |
 | `apps/web/components/`, `lib/` | Forms and buttons; helpers for calling the API |
 | `apps/api/src/aws/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
@@ -103,6 +104,8 @@ Don't reopen these without a new reason.
 | `PUT /connections/:id/save-logs` | Turn saving on, or off with `keep` true or false for the lines saved so far |
 | `GET /servers/:id` | One server |
 | `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
+| `GET /servers/:id/saved-log` | Its saved lines. `search`, `hours` and `before` (a line ID) narrow them down. |
+| `DELETE /servers/:id/saved-log` | Delete its saved lines |
 | `GET /connect-template.json` | Download the CloudFormation template |
 
 ## The log command

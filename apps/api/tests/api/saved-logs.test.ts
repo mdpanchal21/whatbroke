@@ -102,6 +102,109 @@ describe('PUT /connections/:id/save-logs', () => {
   })
 })
 
+describe('/servers/:id/saved-log', () => {
+  const texts = (res: { body: { lines: { text: string }[] } }) => res.body.lines.map((l) => l.text)
+
+  it('shows saved lines from old to new, 200 at a time', async () => {
+    const { agent, serverId, save } = await setup()
+    await save([], 1)
+    await save(
+      Array.from({ length: 450 }, (_, i) => `line ${i}`),
+      2,
+    )
+    const path = `/servers/${serverId}/saved-log`
+    const first = await agent.get(path)
+    expect(first.body).toMatchObject({ saving: true, hasOlder: true })
+    expect(first.body.lines[0]).toEqual({
+      id: expect.any(Number),
+      text: 'line 250',
+      notice: false,
+      savedAt: expect.any(String),
+    })
+    expect(first.headers['cache-control']).toBe('no-store')
+    const second = await agent.get(path).query({ before: first.body.lines[0].id })
+    const third = await agent.get(path).query({ before: second.body.lines[0].id })
+    expect([second.body.hasOlder, third.body.hasOlder]).toEqual([true, false])
+    expect([...texts(third), ...texts(second), ...texts(first)]).toEqual(Array.from({ length: 450 }, (_, i) => `line ${i}`))
+  })
+
+  it('searches text as it is written, in any case, without our own notes', async () => {
+    const { agent, serverId, save } = await setup()
+    await save([], 1)
+    await save(['100% Error', '100 errors', 'a_b', "it's \\d"], 2, { rotated: true })
+    const search = async (text: string) => texts(await agent.get(`/servers/${serverId}/saved-log`).query({ search: text }))
+    expect(await search('ERROR')).toEqual(['100% Error', '100 errors'])
+    expect(await search('100%')).toEqual(['100% Error'])
+    expect(await search('_')).toEqual(['a_b'])
+    expect(await search("' OR 1=1 --")).toEqual([])
+    expect(await search("'s \\d")).toEqual(["it's \\d"])
+    expect(await search('replaced')).toEqual([])
+    expect(await search(' ')).toHaveLength(5)
+  })
+
+  it('filters by time', async () => {
+    const { agent, id, serverId, save } = await setup()
+    await save([], 1)
+    await save(['earlier'], 2)
+    await db
+      .update(savedLogLines)
+      .set({ savedAt: sql`now() - interval '2 hours'` })
+      .where(eq(savedLogLines.connectionId, id))
+    await save(['now'], 3)
+    const within = async (hours: number) => texts(await agent.get(`/servers/${serverId}/saved-log`).query({ hours }))
+    expect([await within(1), await within(6)]).toEqual([['now'], ['earlier', 'now']])
+  })
+
+  it('refuses bad filters', async () => {
+    const { agent, serverId } = await setup()
+    for (const query of [
+      { hours: 0 },
+      { hours: 169 },
+      { hours: 'x' },
+      { before: -1 },
+      { before: '1; DROP TABLE users' },
+      { search: 'x'.repeat(201) },
+      { search: 'a\0b' },
+    ]) {
+      expect((await agent.get(`/servers/${serverId}/saved-log`).query(query)).status, JSON.stringify(query)).toBe(400)
+    }
+  })
+
+  it('still shows logs that were kept after saving was turned off', async () => {
+    const { agent, id, serverId, save } = await setup()
+    await save([], 1)
+    await save(['kept'], 2)
+    await agent.put(`/connections/${id}/save-logs`).send({ enabled: false, keep: true })
+    const res = await agent.get(`/servers/${serverId}/saved-log`)
+    expect([res.body.saving, texts(res)]).toEqual([false, ['kept']])
+  })
+
+  it('deletes the lines of this server only, and saving goes on', async () => {
+    const { agent, id, serverId, source, service, save } = await setup()
+    const other = { ...source, instanceId: fakeServer(2).instanceId }
+    await service.save(other, async () => chunk([], { cursor: at(1) }))
+    await service.save(other, async () => chunk(['other server'], { cursor: at(2) }))
+    await save([], 1)
+    await save(['gone'], 2)
+    expect((await agent.delete(`/servers/${serverId}/saved-log`)).status).toBe(204)
+    expect(await saved(id)).toEqual(['other server'])
+    await save(['after'], 3)
+    expect(texts(await agent.get(`/servers/${serverId}/saved-log`))).toEqual(['after'])
+  })
+
+  it("never shows or deletes another user's saved lines", async () => {
+    const { id, serverId, save } = await setup()
+    await save([], 1)
+    await save(['private'], 2)
+    const bob = await login(app)
+    for (const method of ['get', 'delete'] as const) {
+      const res = await bob[method](`/servers/${serverId}/saved-log`)
+      expect([res.status, res.text.includes('private')]).toEqual([404, false])
+    }
+    expect(await saved(id)).toEqual(['private'])
+  })
+})
+
 describe('saving', () => {
   it('continues from the last position, hides secrets, and notes gaps', async () => {
     const { id, read, save } = await setup()

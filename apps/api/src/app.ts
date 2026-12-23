@@ -49,7 +49,7 @@ export function createApp(db: Database, options: AppOptions, services: Services 
   app.get('/connect-template.json', (_req, res) => res.download(TEMPLATE))
   app.use('/auth', authRoutes(auth, options))
   app.use('/connections', requireUser(auth), connectionsRoutes(connections, savedLogs, options))
-  app.use('/servers', requireUser(auth), serversRoutes(servers))
+  app.use('/servers', requireUser(auth), serversRoutes(servers, savedLogs))
 
   app.use(() => {
     throw new UserError(404, 'Not found')

@@ -2,6 +2,19 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Saved logs page
+
+- A server page has two tabs. **Live** reads the server, as before. **Saved** shows what is in our database.
+- Search, a time filter, and "Load older" for 200 more lines at a time. Errors are marked as in the live log.
+- "Delete saved logs" removes everything saved for that server, after a question. Saving goes on if it is turned on.
+- Logs that were kept after saving was turned off can still be read.
+
+**Checked:** 171 API tests, 69 website tests, linting, type checks and a production build. Reading, searching, loading older
+lines and deleting were also tried in Chrome against a simulated AWS, at desktop and phone size.
+
+**Known:** a search shows only the matching lines, not the lines around them. When a server is deleted in AWS or loses its
+tag, its saved lines can't be opened any more, although they stay in the database until they are 7 days old.
+
 ## Saving logs in the background
 
 - With "Save logs" on, a worker inside the API saves new lines even when nobody has WhatBroke open.
@@ -29,7 +42,7 @@ One worker reads at most 10 servers at the same time. How AWS limits this many c
 **Checked:** 148 API tests, 53 website tests, linting, type checks and a production build. Turning on, saving, cancel, keep and
 delete were also tried in Chrome against a simulated AWS.
 
-**Known:** there is no page to view saved lines yet. Hiding secrets can't catch everything.
+**Known:** hiding secrets can't catch everything.
 
 ## Theme
 

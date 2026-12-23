@@ -1,25 +1,9 @@
 'use client'
 import Link from 'next/link'
-import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLiveLog, type Entry } from '@/lib/use-live-log'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLiveLog } from '@/lib/use-live-log'
+import { LogLine } from './log-line'
 import { StatusIcon } from './status'
-
-// "ERROR", "level=fatal" and "TypeError: ..." count as problems. "0 errors" doesn't.
-const LEVEL = /\b(error|fatal|critical|panic|severe)\b/i
-const EXCEPTION = /[A-Za-z](Error|Exception)\b/ // capital letter needed, so "onerror" doesn't count
-const isProblem = (text: string) => LEVEL.test(text) || EXCEPTION.test(text)
-
-const Line = memo(function Line({ entry, query }: { entry: Entry; query: string }) {
-  if (entry.notice) return <div className="log-notice">— {entry.text} —</div>
-  return <div className={isProblem(entry.text) ? 'problem' : undefined}>{highlight(entry.text, query) || ' '}</div>
-})
-
-/** Marks every match. Text stays text: React never turns it into HTML. */
-function highlight(text: string, query: string) {
-  if (!query) return text
-  const pattern = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
-  return text.split(pattern).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))
-}
 
 export function LogView({ serverId }: { serverId: string }) {
   const { entries, error, paused, setPaused, stopped, retry } = useLiveLog(serverId)
@@ -89,7 +73,7 @@ export function LogView({ serverId }: { serverId: string }) {
             }}
           >
             {shown.map((entry) => (
-              <Line key={entry.seq} entry={entry} query={query} />
+              <LogLine key={entry.seq} entry={entry} query={query} />
             ))}
           </div>
           {!atBottom && <button onClick={() => setAtBottom(true)}>Jump to newest ↓</button>}

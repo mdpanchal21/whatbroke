@@ -1,13 +1,15 @@
-import { and, asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
 import { FIRST_READ, type Cursor, type LogChunk } from '../../aws/log-output.js'
 import type { Database } from '../../database/database.js'
 import { awsConnections, savedLogLines, savedLogPositions, servers } from '../../database/schema.js'
 import { describeRotation, describeSkip } from '../servers/log-streams.js'
 import { hideSecrets } from './hide-secrets.js'
+import type { SavedLogQuery } from './saved-logs.validation.js'
 
 export const KEEP_DAYS = 7
 export const MAX_BYTES_PER_SERVER = 20 * 1024 * 1024
 
+const PAGE_LINES = 200
 const TRIM_EVERY_CHARS = 1_000_000
 
 /** Saved lines belong to the connection, not the server row, so they survive when a server is deleted in AWS. */
@@ -25,7 +27,7 @@ const readSoon = async (db: Pick<Database, 'update'>, connectionId: string) => {
 export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_SERVER, trimEvery = TRIM_EVERY_CHARS } = {}) {
   const sinceTrim = new Map<string, number>()
 
-  const linesOf = ({ connectionId, instanceId }: Source) =>
+  const linesOf = ({ connectionId, instanceId }: Omit<Source, 'documentName'>) =>
     and(eq(savedLogLines.connectionId, connectionId), eq(savedLogLines.instanceId, instanceId))
   const positionOf = ({ connectionId, instanceId }: Source) =>
     and(eq(savedLogPositions.connectionId, connectionId), eq(savedLogPositions.instanceId, instanceId))
@@ -126,6 +128,36 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
         await tx.delete(savedLogPositions).where(eq(savedLogPositions.connectionId, id))
         if (!choice.keep) await tx.delete(savedLogLines).where(eq(savedLogLines.connectionId, id))
       })
+    },
+
+    /** One page of a server's saved lines, oldest first. The newest page comes first; `before` asks for the one above it. */
+    async read(server: Omit<Source, 'documentName'>, { search, hours, before }: SavedLogQuery) {
+      const found = await db
+        .select({
+          id: savedLogLines.id,
+          text: savedLogLines.text,
+          notice: savedLogLines.notice,
+          savedAt: savedLogLines.savedAt,
+        })
+        .from(savedLogLines)
+        .where(
+          and(
+            linesOf(server),
+            eq(savedLogLines.userId, server.userId),
+            before ? lt(savedLogLines.id, before) : undefined,
+            hours ? gte(savedLogLines.savedAt, sql`now() - make_interval(hours => ${hours})`) : undefined,
+            // Not LIKE, so that % and _ are ordinary characters.
+            search ? sql`strpos(lower(${savedLogLines.text}), lower(${search})) > 0 AND NOT ${savedLogLines.notice}` : undefined,
+          ),
+        )
+        .orderBy(desc(savedLogLines.id))
+        .limit(PAGE_LINES + 1) // one extra, to know if there is more
+      return { lines: found.slice(0, PAGE_LINES).reverse(), hasOlder: found.length > PAGE_LINES }
+    },
+
+    /** Deletes what is saved for one server. Saving itself goes on if it is turned on. */
+    async clear(server: Omit<Source, 'documentName'>) {
+      await db.delete(savedLogLines).where(and(linesOf(server), eq(savedLogLines.userId, server.userId)))
     },
 
     /** What the connection page shows about saving. */
