@@ -1,9 +1,6 @@
-import pg from 'pg'
-import request from 'supertest'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app.js'
-import { runMigrations } from '../src/migrations.js'
-import { createTestDatabase, options } from './helpers.js'
+import { runMigrations } from '../../src/migrations.js'
+import { createTestDatabase } from '../helpers/database.js'
 
 const { pool, close } = await createTestDatabase()
 afterAll(close)
@@ -51,20 +48,5 @@ describe('database', () => {
     await expect(
       pool.query("UPDATE aws_connections SET status = 'connected' WHERE id = $1", [connection]),
     ).rejects.toMatchObject(CHECK)
-  })
-})
-
-describe('GET /health', () => {
-  it('reports ok when the database answers', async () => {
-    const res = await request(createApp(pool, options)).get('/health')
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ api: 'ok', database: 'ok' })
-  })
-
-  it('returns 503 when the database is unreachable', async () => {
-    const dead = new pg.Pool({ connectionString: 'postgres://x:x@127.0.0.1:1/x' })
-    const res = await request(createApp(dead, options)).get('/health')
-    expect(res.status).toBe(503)
-    await dead.end()
   })
 })

@@ -1,9 +1,11 @@
 {
   "name": "whatbroke",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "test": "npm test -w apps/api",
+    "test": "npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces"
   }
 }

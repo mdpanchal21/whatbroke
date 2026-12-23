@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import pg from 'pg'
-import type { AppOptions } from '../src/app.js'
-import { runMigrations } from '../src/migrations.js'
+import { runMigrations } from '../../src/migrations.js'
 
 /** A throwaway database for one test file. The development database is never touched. */
 export async function createTestDatabase() {
@@ -20,11 +19,4 @@ export async function createTestDatabase() {
       await admin.end()
     },
   }
-}
-
-export const options: AppOptions = {
-  aws: { listServers: async () => [] },
-  demo: null,
-  principalArn: '',
-  cookieSecure: false,
 }

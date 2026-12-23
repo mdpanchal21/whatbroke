@@ -5,7 +5,7 @@ const DIR = new URL('../migrations/', import.meta.url)
 const LOCK_ID = 72_410_01
 
 /** Runs each new .sql file once, in name order. Safe if two processes start together. */
-export async function runMigrations(pool: Pool): Promise<string[]> {
+export async function runMigrations(pool: Pool, dir = DIR): Promise<string[]> {
   const client = await pool.connect()
   const applied: string[] = []
   try {
@@ -15,11 +15,11 @@ export async function runMigrations(pool: Pool): Promise<string[]> {
     )
     const { rows } = await client.query<{ name: string }>('SELECT name FROM schema_migrations')
     const done = new Set(rows.map((r) => r.name))
-    const files = (await readdir(DIR)).filter((f) => f.endsWith('.sql')).sort()
+    const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort()
 
     for (const file of files) {
       if (done.has(file)) continue
-      const sql = await readFile(new URL(file, DIR), 'utf8')
+      const sql = await readFile(new URL(file, dir), 'utf8')
       try {
         await client.query('BEGIN')
         await client.query(sql)

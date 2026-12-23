@@ -5,6 +5,7 @@ import type { Pool } from 'pg'
 import { authRouter, requireUser } from './auth.js'
 import { connectionsRouter, type ConnectionOptions } from './connections.js'
 import { errorHandler, UserError } from './errors.js'
+import { serversRouter } from './servers.js'
 
 const TEMPLATE = fileURLToPath(new URL('../../../aws/connect-template.json', import.meta.url))
 
@@ -29,6 +30,7 @@ export function createApp(pool: Pool, options: AppOptions) {
   app.get('/connect-template.json', (_req, res) => res.download(TEMPLATE))
   app.use('/auth', authRouter(pool, options))
   app.use('/connections', requireUser(pool), connectionsRouter(pool, options))
+  app.use('/servers', requireUser(pool), serversRouter(pool, options))
 
   app.use(() => {
     throw new UserError(404, 'Not found')

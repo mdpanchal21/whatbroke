@@ -1,3 +1,14 @@
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({ test: { include: ['tests/**/*.test.ts'] } })
+export default defineConfig({
+  test: {
+    include: ['tests/**/*.test.ts'],
+    coverage: {
+      include: ['src/**'],
+      // These two only start the real program. The setup guide's steps cover them.
+      exclude: ['src/index.ts', 'src/migrate.ts'],
+      reporter: ['text'],
+      thresholds: { lines: 95, functions: 90, statements: 95, branches: 85 },
+    },
+  },
+})

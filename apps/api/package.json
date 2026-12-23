@@ -7,7 +7,9 @@
     "dev": "tsx src/migrate.ts && tsx watch src/index.ts",
     "migrate": "tsx src/migrate.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:aws": "tsx scripts/check-aws.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "^3.1195.0",
@@ -24,6 +26,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

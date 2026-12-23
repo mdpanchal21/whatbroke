@@ -29,6 +29,9 @@ services:
       DEMO_LOG_FILE: /app/demo/logs/app.log
       WHATBROKE_PRINCIPAL_ARN: ${WHATBROKE_PRINCIPAL_ARN:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
     ports: ["127.0.0.1:4100:4100"]
     volumes: [".:/app"]
     depends_on:

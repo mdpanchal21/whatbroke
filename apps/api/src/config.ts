@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const schema = z.object({
+export const configSchema = z.object({
   PORT: z.coerce.number().int().default(4100),
   DATABASE_URL: z.string().min(1),
   COOKIE_SECURE: z.stringbool().default(false),
@@ -13,4 +13,4 @@ const schema = z.object({
   DEMO_LOG_FILE: z.string().default(''),
 })
 
-export const config = schema.parse(process.env)
+export const config = configSchema.parse(process.env)

@@ -1,12 +1,13 @@
 # Project context
 
-Start here. This file explains the project to a new developer or AI agent. Last updated: 2026-12-22, after day 4.
+Start here. This file explains the project to a new developer or AI agent. Last updated: 2026-12-23, after the first part of day 7.
 
 | File | What it answers |
 |---|---|
 | [docs/SCOPE.md](docs/SCOPE.md) | What are we building, now and later? What are we not building? |
-| [docs/PLAN.md](docs/PLAN.md) | How will we build it, and which edge cases must it handle? |
+| [docs/PLAN.md](docs/PLAN.md) | How will we build it, which edge cases must it handle, and what is in the backlog? |
 | [docs/DONE.md](docs/DONE.md) | What is finished, and how was it checked? |
+| [docs/AWS-TEST.md](docs/AWS-TEST.md) | How do I prove it works, and is safe, on real AWS? |
 | [docs/SETUP.md](docs/SETUP.md) | How do I run it, with Docker or without? |
 
 ## The project in one minute
@@ -18,8 +19,8 @@ WhatBroke shows the same log file in the browser. The user connects their AWS ac
 that can do one thing: read **one log file** on servers they have **tagged**. It works for an app in any language,
 because it reads files and not code.
 
-**Now:** accounts, the "Connect AWS" page, the server list and demo mode work.
-**Next:** day 5, showing the last 200 log lines.
+**Now:** accounts, the "Connect AWS" page, the server list, live log lines and demo mode are built.
+**Next:** testing on a real AWS account, following [docs/AWS-TEST.md](docs/AWS-TEST.md).
 **Not proven yet:** nothing has run on a real AWS account.
 
 ## How it works
@@ -34,7 +35,8 @@ Browser -> Next.js web app -> Express API -> AWS Systems Manager (SSM) -> log fi
    command (an SSM document) and a limited IAM role.
 2. The template outputs a connection code: `whatbroke1|region|roleArn|documentName|logPath`. It holds no secret.
 3. The user pastes the code into our app. The API assumes the role with that connection's external ID.
-4. The API lists servers tagged `WhatBroke=true`. From day 5 it will also run the read command.
+4. The API lists servers tagged `WhatBroke=true`. When the user opens one, it runs the read command there, shows the
+   last 200 lines, then asks for new ones every few seconds.
 
 ## Decisions already made
 
@@ -50,6 +52,7 @@ Don't reopen these without a new reason.
 | One connection = one stack = one log path | Simple to understand and remove. More files means more connections. |
 | The SSM document has no fixed name | A new path should replace the document, so an old version with an old path can't be run. |
 | The external ID always comes from our database | Otherwise a user could paste another customer's role and read their logs. |
+| Live updates ask again every few seconds | Simpler than an open connection, and SSM commands can't stream anyway |
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
 
@@ -64,10 +67,15 @@ Don't reopen these without a new reason.
 | `apps/api/src/app.ts` | Express app and routes |
 | `apps/api/src/auth.ts`, `password.ts` | Signup, login, sessions, password hashing |
 | `apps/api/src/connections.ts`, `connection-code.ts` | AWS connections and servers |
+| `apps/api/src/servers.ts` | One server and its log |
 | `apps/api/src/gateway.ts` | Talks to AWS, plus the demo version |
+| `apps/api/src/log-streams.ts` | Shares one read of each server between all open tabs |
+| `apps/api/src/log-output.ts` | Reads the output of the log command |
 | `apps/api/migrations/` | Database changes, run in name order |
 | `apps/web/app/` | Next.js pages |
+| `apps/web/components/log-view.tsx`, `lib/use-live-log.ts` | The live log page |
 | `apps/web/components/`, `lib/` | Forms and buttons; helpers for calling the API |
+| `apps/api/src/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
 
 **Database:** `users`, `sessions`, `aws_connections`, `servers`, and `schema_migrations`.
@@ -83,6 +91,8 @@ Don't reopen these without a new reason.
 | `GET /connections/:id`, `DELETE /connections/:id` | View, remove |
 | `POST /connections/:id/connect` | Check a connection code and save the servers |
 | `POST /connections/:id/refresh` | Ask AWS for the servers again |
+| `GET /servers/:id` | One server |
+| `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
 | `GET /connect-template.json` | Download the CloudFormation template |
 
 ## The log command
@@ -112,6 +122,8 @@ we were too far behind. `rotated=1` means the file was replaced or emptied.
 - **Users are separate.** Every query filters by `user_id`. Another user's item returns 404, the same as a missing one.
 - **Never add AWS permissions** to the role without asking the project owner.
 - **Never store or log** AWS keys, passwords, session tokens or users' log lines.
+- **Every route needs tests.** Add it to the list in `apps/api/tests/api/app.test.ts`. Where tests go is in
+  [docs/SETUP.md](docs/SETUP.md#tests).
 - After changing `aws/read-log.sh` or `aws/document.mjs`, rebuild the template. A test fails if you forget.
 - Don't edit a migration that has already run. Add a new numbered file, then restart the API.
 - Demo data must always be labelled as a demo.

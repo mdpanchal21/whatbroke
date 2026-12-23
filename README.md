@@ -6,8 +6,8 @@ When an app on EC2 fails, someone usually has to SSH into the server and run `ta
 key must wait, and sharing the key gives them the whole server. WhatBroke is being built to show that log file in the
 browser instead, using AWS access that can read one file and nothing else on the server.
 
-> **Status: in development (day 4 of 7).** Accounts, the "Connect AWS" page, the server list and a demo work today.
-> Showing log lines comes next. It has not been tested on a real AWS account yet.
+> **Status: in development (day 6 of 7).** Accounts, the "Connect AWS" page, the server list, live log lines and a demo
+> are built. Testing on a real AWS account comes next. It has not been tested on a real AWS account yet.
 
 ## Features
 
@@ -17,8 +17,8 @@ browser instead, using AWS access that can read one file and nothing else on the
 | Connect an AWS account with a limited role | Built, tested with simulated AWS replies |
 | List servers, online or offline | Built, tested with simulated AWS replies |
 | Demo mode, no AWS account needed | Done |
-| Last 200 log lines in the browser | Next |
-| Live updates, pause and search | Planned |
+| Last 200 log lines in the browser | Built, tested with simulated AWS replies |
+| Live updates, pause, search and highlighted errors | Built, tested with simulated AWS replies |
 | Error grouping, Slack and email alerts | Later |
 | Server health, AWS costs, change history, AI summary | Later |
 
@@ -36,7 +36,8 @@ flowchart LR
 1. You run our CloudFormation template in your AWS account and enter the path of your log file.
 2. AWS creates a limited role and one fixed "read this log file" command.
 3. You paste the connection code from AWS into WhatBroke. It contains no password or key.
-4. WhatBroke lists the servers you tagged. Reading the log through this command is the next step.
+4. WhatBroke lists the servers you tagged. Open one to see its last 200 log lines, then new lines as they
+   arrive.
 
 It is designed for any app that writes its log to a file on Linux: Node.js, Python, Java, PHP, Go and others.
 
@@ -59,7 +60,7 @@ AWS doesn't allow every permission to be narrowed. The remaining limits are list
 | API | Node.js, Express, TypeScript, Zod |
 | Database | PostgreSQL |
 | AWS | Systems Manager, IAM, CloudFormation |
-| Tests | Vitest, Supertest, Node test runner, cfn-lint |
+| Tests | Vitest, Testing Library, Supertest, Node test runner, cfn-lint |
 | Local setup | Docker Compose |
 
 ## Quick start
@@ -90,6 +91,7 @@ docs        Scope, plan, progress and setup
 
 - [CONTEXT.md](CONTEXT.md): how the project works and why. Start here before changing code.
 - [docs/SCOPE.md](docs/SCOPE.md): short-term and long-term goals
-- [docs/PLAN.md](docs/PLAN.md): overall plan and edge cases
+- [docs/PLAN.md](docs/PLAN.md): overall plan, edge cases and backlog
+- [docs/AWS-TEST.md](docs/AWS-TEST.md): how to test on a real AWS account
 - [docs/DONE.md](docs/DONE.md): what is finished and how it was checked
 - [docs/SETUP.md](docs/SETUP.md): setup with or without Docker, tests and troubleshooting

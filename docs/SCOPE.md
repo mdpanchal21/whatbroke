@@ -27,8 +27,8 @@ A user connects AWS, then sees the last 200 lines and new lines of one log file 
 - [x] Limited AWS access through a CloudFormation template
 - [x] "Connect AWS" page and server list
 - [x] Demo mode, without AWS
-- [ ] Last 200 lines, with clear error messages
-- [ ] New lines appear by themselves, with pause and search
+- [x] Last 200 lines, with clear error messages
+- [x] New lines appear by themselves, with pause and search
 - [ ] Security tests on a real AWS account, and a recorded demo
 
 ## Medium term: ideas for after week 1

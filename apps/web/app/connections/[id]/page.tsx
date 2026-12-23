@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { CodeForm, ConnectionActions, CopyValue } from '@/components/actions'
 import { Status } from '@/components/status'
 import { load } from '@/lib/server-api'
@@ -85,6 +86,9 @@ function Servers({ connection: c }: { connection: Connection }) {
               <span>{s.name || s.instanceId}</span>
               <code className="muted">{s.instanceId}</code>
               <Status value={s.online ? 'online' : 'offline'} />
+              <Link className="button" href={`/servers/${s.id}`} aria-label={`View log of ${s.name || s.instanceId}`}>
+                View log
+              </Link>
             </li>
           ))}
         </ul>

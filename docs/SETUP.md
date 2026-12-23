@@ -93,6 +93,7 @@ setup's `npm ci` again.
 | `DEMO_LOG_FILE` | empty | The demo app's log file |
 | `COMPOSE_PROFILES` | empty | `demo` also starts the demo app in Docker |
 | `WHATBROKE_PRINCIPAL_ARN` | empty | The IAM user or role our app runs as, for real AWS |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | empty | AWS credentials of our app. Only in `.env`. |
 | `COOKIE_SECURE` | `false` | Set to `true` when the site uses HTTPS |
 
 Never commit `.env`. Git already ignores it.
@@ -101,9 +102,27 @@ Never commit `.env`. Git already ignores it.
 
 | What | Docker | Local |
 |---|---|---|
-| API | `docker compose exec api npm test` | `npm test`, with `DATABASE_URL` set |
+| API and website | `docker compose exec api npm test` | `npm test`, with `DATABASE_URL` set |
+| API coverage | `docker compose exec api npm run test:coverage -w apps/api` | `npm run test:coverage -w apps/api`, with `DATABASE_URL` set |
 | Types | `docker compose exec api npm run typecheck` | `npm run typecheck` |
 | Production build | `docker compose exec web npm run build -w apps/web` | `API_INTERNAL_URL=http://localhost:4100 npm run build -w apps/web` |
+
+Where the tests are:
+
+```
+apps/api/tests/
+  api/        Every route, called over HTTP with a real test database
+  database/   Tables, rules and migrations
+  unit/       One module at a time: passwords, AWS replies, live log reading and more
+  helpers/    Shared setup, such as a logged-in user and pretend AWS servers
+apps/web/tests/
+  components/ Forms, buttons and the live log page
+  lib/        Calling the API
+aws/          Log command and AWS template tests
+```
+
+**Adding a route?** Add it to the list in `apps/api/tests/api/app.test.ts`, or that test fails. The list also checks that
+the route needs a login and handles unknown IDs.
 
 These work the same way in both setups. The log command tests need Docker, because they run on real Linux images:
 
@@ -125,21 +144,7 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/aws:/aws" node:24-alpine node /a
 
 ## Real AWS (not tested yet)
 
-**You need:** an AWS account. Set a budget alert first; it warns you but doesn't stop spending.
-
-1. **Our app's identity:** create an IAM user or role and put its ARN in `.env` as `WHATBROKE_PRINCIPAL_ARN`. The `api`
-   container also needs its AWS credentials, which `docker-compose.yml` doesn't pass in yet. Never commit them.
-2. **Test server:** launch a small Amazon Linux 2023 EC2 with:
-   - an IAM role that has the `AmazonSSMManagedInstanceCore` policy
-   - the tag `WhatBroke` = `true`
-   - outbound internet, no inbound ports and no key pair
-   - the demo app, by pasting this file into **User data**:
-     ```bash
-     mkdir -p generated && sh demo/build-user-data.sh > generated/ec2-user-data.sh
-     ```
-3. **Connect:** in our app choose **Connect AWS** and follow the steps. The demo app's log path is
-   `/var/log/whatbroke-demo/app.log`.
-4. **Clean up:** stop or terminate the EC2 when you finish, and delete the stack to remove access.
+Follow [AWS-TEST.md](AWS-TEST.md). It covers the app's identity, test servers, security checks and cleaning up.
 
 ## If something goes wrong
 
@@ -149,5 +154,6 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/aws:/aws" node:24-alpine node /a
 | The page doesn't load | Check `docker compose ps`, then `docker compose logs web api` |
 | "Cannot find module", or an error naming `musl`, `gnu`, `esbuild` or `rolldown` | Delete `node_modules`, then run your setup's `npm ci` |
 | "password authentication failed" after changing `.env` | The database keeps its first password. Change it back, or run `docker compose down -v` to start again with an empty database. |
+| The site shows an error after you switch Git branches | The API stops if its files disappear for a moment. Run `docker compose restart api`. |
 | The demo server is offline | Start the demo app, then choose **Check servers again** |
 | "Try the demo" is missing | Set `DEMO_MODE=true`, then `docker compose up -d`. It is also hidden once you have opened the demo. |

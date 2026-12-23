@@ -1,7 +1,8 @@
 import request from 'supertest'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app.js'
-import { createTestDatabase, options } from './helpers.js'
+import { createApp } from '../../src/app.js'
+import { options } from '../helpers/app.js'
+import { createTestDatabase } from '../helpers/database.js'
 
 const { pool, close } = await createTestDatabase()
 afterAll(close)
@@ -67,5 +68,34 @@ describe('accounts', () => {
     )
     expect(guesses.filter((r) => r.status === 429)).toHaveLength(1)
     expect((await request(limited).post('/auth/login').send(account('real@test.dev'))).status).toBe(200)
+  })
+
+  it('checks the login form, and copes with logging out twice', async () => {
+    for (const body of [{}, { email: 'real@test.dev' }, { email: 'nope', password: 'x' }, { email: ['a'], password: {} }]) {
+      expect((await request(app).post('/auth/login').send(body)).status).toBe(400)
+    }
+    expect((await request(app).post('/auth/logout')).status).toBe(204)
+    expect((await request(app).get('/auth/me').set('Cookie', 'session=made-up')).status).toBe(401)
+  })
+
+  it('logs out only this device', async () => {
+    const [laptop, phone] = [request.agent(app), request.agent(app)]
+    await laptop.post('/auth/signup').send(account('two@test.dev'))
+    await phone.post('/auth/login').send(account('two@test.dev'))
+    await laptop.post('/auth/logout')
+    expect((await laptop.get('/auth/me')).status).toBe(401)
+    expect((await phone.get('/auth/me')).status).toBe(200)
+  })
+
+  it('creates one account when the same signup is sent twice at once', async () => {
+    const send = () => request(app).post('/auth/signup').send(account('race@test.dev'))
+    const statuses = (await Promise.all([send(), send()])).map((r) => r.status).sort()
+    expect(statuses).toEqual([201, 409])
+  })
+
+  it('sends the cookie only over HTTPS when that is switched on', async () => {
+    const secure = createApp(pool, { ...options, cookieSecure: true })
+    const res = await request(secure).post('/auth/signup').send(account('https@test.dev'))
+    expect(res.headers['set-cookie']![0]).toMatch(/; Secure/)
   })
 })

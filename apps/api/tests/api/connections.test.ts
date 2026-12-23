@@ -1,42 +1,22 @@
-import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from '../src/app.js'
-import { UserError } from '../src/errors.js'
-import type { FoundServer, Target } from '../src/gateway.js'
-import { createTestDatabase, options } from './helpers.js'
+import { createApp } from '../../src/app.js'
+import { UserError } from '../../src/errors.js'
+import type { FoundServer, Target } from '../../src/gateway.js'
+import { CODE, createConnection, fakeServer, login, options, sameUser } from '../helpers/app.js'
+import { createTestDatabase } from '../helpers/database.js'
 
 const { pool, close } = await createTestDatabase()
 afterAll(close)
 
-const CODE = 'whatbroke1|ap-south-1|arn:aws:iam::123456789012:role/stack-WhatBrokeRole-AB12|stack-ReadLog-XY|/var/log/app.log'
-const server = (n: number, online = true): FoundServer => ({
-  instanceId: `i-${String(n).padStart(17, '0')}`,
-  name: `web-${n}`,
-  online,
-  lastSeenAt: new Date(),
-})
 const listServers = vi.fn<(t: Target) => Promise<FoundServer[]>>()
-const app = createApp(pool, { ...options, aws: { listServers } })
-beforeEach(() => void listServers.mockReset().mockResolvedValue([server(1), server(2, false)]))
-
-let n = 0
-const login = async (target = app) => {
-  const agent = request.agent(target)
-  await agent.post('/auth/signup').send({ email: `user${++n}@test.dev`, password: 'correct horse' })
-  return agent
-}
-const create = async (agent: Awaited<ReturnType<typeof login>>) =>
-  (await agent.post('/connections').send({ name: 'Production', region: 'us-east-1' })).body.connection
+const app = createApp(pool, { ...options, aws: { ...options.aws, listServers } })
+beforeEach(() => void listServers.mockReset().mockResolvedValue([fakeServer(1), fakeServer(2, false)]))
 
 describe('AWS connections', () => {
-  it('needs a login', async () => {
-    expect((await request(app).get('/connections')).status).toBe(401)
-    expect((await request(app).post('/connections').send({ name: 'x', region: 'us-east-1' })).status).toBe(401)
-  })
 
   it('connects with a code and lists the servers', async () => {
-    const agent = await login()
-    const connection = await create(agent)
+    const agent = await login(app)
+    const connection = await createConnection(agent)
     expect(connection).toMatchObject({ status: 'pending', servers: [] })
 
     const res = await agent.post(`/connections/${connection.id}/connect`).send({ code: `  ${CODE}\n` })
@@ -50,15 +30,15 @@ describe('AWS connections', () => {
   })
 
   it('ignores an external ID sent by the user', async () => {
-    const agent = await login()
-    const { id, externalId } = await create(agent)
+    const agent = await login(app)
+    const { id, externalId } = await createConnection(agent)
     await agent.post(`/connections/${id}/connect`).send({ code: CODE, externalId: 'stolen', external_id: 'stolen' })
     expect(listServers.mock.calls[0]![0].externalId).toBe(externalId)
   })
 
   it('refuses broken codes without calling AWS', async () => {
-    const agent = await login()
-    const { id } = await create(agent)
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
     const bad = [
       '',
       'hello',
@@ -73,8 +53,8 @@ describe('AWS connections', () => {
   })
 
   it('stays pending and shows the reason when AWS refuses', async () => {
-    const agent = await login()
-    const { id } = await create(agent)
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
     listServers.mockRejectedValue(new UserError(400, 'AWS refused access.'))
     const res = await agent.post(`/connections/${id}/connect`).send({ code: CODE })
     expect(res.status).toBe(400)
@@ -83,12 +63,12 @@ describe('AWS connections', () => {
   })
 
   it('refresh adds, updates and removes servers, and marks failures', async () => {
-    const agent = await login()
-    const { id } = await create(agent)
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
     expect((await agent.post(`/connections/${id}/refresh`)).status).toBe(400)
     await agent.post(`/connections/${id}/connect`).send({ code: CODE })
 
-    listServers.mockResolvedValue([server(2, true), server(3)])
+    listServers.mockResolvedValue([fakeServer(2, true), fakeServer(3)])
     const res = await agent.post(`/connections/${id}/refresh`)
     expect(res.body.connection.servers).toMatchObject([
       { name: 'web-2', online: true },
@@ -107,8 +87,8 @@ describe('AWS connections', () => {
   })
 
   it("never lets one user see or change another user's connection", async () => {
-    const [alice, bob] = [await login(), await login()]
-    const { id } = await create(alice)
+    const [alice, bob] = [await login(app), await login(app)]
+    const { id } = await createConnection(alice)
     await alice.post(`/connections/${id}/connect`).send({ code: CODE })
     listServers.mockClear()
 
@@ -125,17 +105,17 @@ describe('AWS connections', () => {
   })
 
   it('deletes a connection', async () => {
-    const agent = await login()
-    const { id } = await create(agent)
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
     expect((await agent.delete(`/connections/${id}`)).status).toBe(204)
     expect((await agent.get(`/connections/${id}`)).status).toBe(404)
     expect((await agent.get('/connections/not-a-uuid')).status).toBe(404)
   })
 
   it('offers the demo only when it is switched on', async () => {
-    expect((await (await login()).post('/connections/demo')).status).toBe(404)
+    expect((await (await login(app)).post('/connections/demo')).status).toBe(404)
 
-    const demoApp = createApp(pool, { ...options, demo: { listServers: async () => [server(0)] } })
+    const demoApp = createApp(pool, { ...options, demo: { ...options.aws, listServers: async () => [fakeServer(0)] } })
     const agent = await login(demoApp)
     await agent.post('/connections/demo')
     await agent.post('/connections/demo')
@@ -144,9 +124,56 @@ describe('AWS connections', () => {
     expect(body.connections[0]).toMatchObject({ kind: 'demo', status: 'connected', servers: [{ online: true }] })
   })
 
-  it('serves the AWS template', async () => {
-    const res = await request(app).get('/connect-template.json')
-    expect(res.status).toBe(200)
-    expect(JSON.parse(res.text).Resources).toHaveProperty('WhatBrokeRole')
+  it('refuses a bad name or region', async () => {
+    const agent = await login(app)
+    for (const body of [
+      {},
+      { name: '   ', region: 'us-east-1' },
+      { name: 'x'.repeat(101), region: 'us-east-1' },
+      { name: 'ok' },
+      { name: 'ok', region: 'evil.com/#' },
+    ]) {
+      expect((await agent.post('/connections').send(body)).status, JSON.stringify(body)).toBe(400)
+    }
+    expect((await agent.get('/connections')).body.connections).toEqual([])
+  })
+
+  it('changes nothing when saving fails halfway', async () => {
+    const agent = await login(app)
+    const { id } = await createConnection(agent)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // The first server is fine. The database refuses the second one's ID.
+    listServers.mockResolvedValue([fakeServer(1), { ...fakeServer(2), instanceId: 'broken' }])
+    expect((await agent.post(`/connections/${id}/connect`).send({ code: CODE })).status).toBe(500)
+    log.mockRestore()
+    expect((await agent.get(`/connections/${id}`)).body.connection).toMatchObject({
+      status: 'pending',
+      region: 'us-east-1',
+      logPath: null,
+      servers: [],
+    })
+  })
+
+  it('keeps the servers of two connections apart', async () => {
+    const agent = await login(app)
+    const [one, two] = [await createConnection(agent), await createConnection(agent)]
+    await agent.post(`/connections/${one.id}/connect`).send({ code: CODE })
+    listServers.mockResolvedValue([])
+    await agent.post(`/connections/${two.id}/connect`).send({ code: CODE })
+    const { connections } = (await agent.get('/connections')).body
+    expect(connections.map((c: { servers: unknown[] }) => c.servers.length)).toEqual([2, 0])
+  })
+
+  it('refreshes the demo, never gives it an AWS code, and stops when demo mode is switched off', async () => {
+    let online = true
+    const demo = { ...options.aws, listServers: async () => [fakeServer(0, online)] }
+    const agent = await login(createApp(pool, { ...options, demo }))
+    const { id } = (await agent.post('/connections/demo')).body.connection
+    online = false
+    expect((await agent.post(`/connections/${id}/refresh`)).body.connection.servers).toMatchObject([{ online: false }])
+    expect((await agent.post(`/connections/${id}/connect`).send({ code: CODE })).status).toBe(400)
+
+    const res = await (await sameUser(agent, app)).post(`/connections/${id}/refresh`)
+    expect([res.status, res.body]).toEqual([400, { error: 'Demo mode is off' }])
   })
 })

@@ -11,3 +11,12 @@ export type Connection = {
   lastCheckedAt: string | null
   servers: Server[]
 }
+
+export type ServerDetails = {
+  id: string
+  instanceId: string
+  name: string
+  online: boolean
+  logPath: string | null
+  connection: { id: string; name: string; kind: Connection['kind'] }
+}

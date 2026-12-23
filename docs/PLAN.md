@@ -5,31 +5,40 @@ Mark an edge case as done only when a test proves it.
 
 ## Remaining week 1 work
 
-### Day 5: show the last 200 lines
-
-- Add "read log" to the `Gateway` interface, for both AWS and the demo.
-- AWS: send the command, wait for its result, then read the header line and the log lines.
-- Demo: run the same `aws/read-log.sh` on the demo log, so both use the same rules.
-- New API route that checks the server belongs to the logged-in user.
-- Log page, opened by clicking a server.
-
-**Done when:** the demo shows real lines, and each problem below has its own clear message.
-
-### Day 6: live updates
-
-- Ask for new lines every 3 seconds, only while the page is open and visible.
-- Pause and resume, search in the loaded lines, highlight errors.
-- Share one read between people watching the same server.
-
-**Done when:** a new demo line shows within about 5 seconds, and nothing is lost or repeated in normal use.
-
 ### Day 7: prove it
 
-- Test on a real AWS account, including everything AWS must refuse.
-- Repeat with a Python app.
-- Record a demo.
+- [x] Let the API receive AWS credentials
+- [x] A script that checks what AWS allows and refuses
+- [ ] Follow [AWS-TEST.md](AWS-TEST.md) on a real AWS account
+- [ ] Record a demo
 
-**Needs:** an AWS account with a budget alert, and AWS credentials for the `api` container.
+**Waiting for:** an AWS account.
+
+## Backlog
+
+Ideas we agreed to keep for later. Nothing here is started.
+
+### 1. Replace short polling with SSE and a smart reader
+
+Today the browser asks our API every 3 seconds, and the API asks AWS at most every 2.5 seconds per server. That is fine
+for now. The user must not have to change anything in AWS for this.
+
+- **Browser to API:** one open connection (Server-Sent Events) instead of a request every 3 seconds.
+- **API to AWS:** read every few seconds while the log is busy, and slow down to every 10 seconds while it is quiet.
+- **Keep:** the shared reader, positions, pause and recovery in `log-streams.ts`. Keep polling as a backup.
+- **Check:** the user is still logged in while the connection is open, and that the chosen host allows long connections.
+- **Cost:** after a quiet period, the first new line can be up to about 10 seconds late.
+- **Do it when:** day 7 shows we are near AWS limits, or about 100 people watch at once.
+
+SSM can't tell us that a log changed, so the API must keep asking AWS. Streaming through SSM Session Manager would avoid
+that, but it needs new AWS permissions and must be as limited as today's command.
+
+### 2. Smaller items
+
+- A form on a connected account for pasting a new connection code, needed when the log path changes
+- Run the tests on GitHub for every pull request, then require them before merging
+- Choose free hosting. Then add a production start command, HTTPS cookies, a signup limit, email verification and
+  password reset.
 
 ## Edge cases
 
@@ -44,8 +53,8 @@ Mark an edge case as done only when a test proves it.
 - [x] One line is longer than the limit
 - [x] The log grows faster than we read: jump to the newest lines and report how much was skipped
 - [x] Log text that looks like shell commands is never run
-- [ ] Log text that looks like HTML is shown as text, never run in the browser
-- [ ] Colour codes and invalid characters don't break the page
+- [x] Log text that looks like HTML is shown as text, never run in the browser
+- [x] Colour codes and control characters are removed
 
 Known limits:
 
@@ -57,9 +66,9 @@ Known limits:
 
 - [x] Offline servers are shown as offline
 - [x] A server that is deleted or loses its tag disappears after the next check
-- [ ] It goes offline while someone is watching
-- [ ] The command never finishes: stop waiting and say so
-- [ ] SSM has no result yet just after sending: wait and retry
+- [x] It goes offline while someone is watching: keep the lines and keep trying
+- [x] The command never finishes: stop waiting and say so
+- [x] SSM has no result yet just after sending: wait and retry
 - [ ] The server has no SSM agent, no role or no internet, so it never appears: explain how to fix it
 
 ### AWS account
@@ -68,9 +77,10 @@ Known limits:
 - [x] AWS refuses the role, or our app has no AWS credentials
 - [x] More than one page of servers
 - [x] AWS fails during a check: keep the old list and show "Check failed"
-- [ ] The user deletes the stack while connected: explain that access was removed
-- [ ] AWS says we are sending too many requests: slow down
-- [ ] The user changes the log path: they must paste the new connection code. The connected page has no form for it yet.
+- [x] The user deletes the stack while connected: explain that access was removed
+- [x] AWS says we are sending too many requests: tell the user
+- [x] Slow down by ourselves when AWS says that
+- [ ] The user changes the log path: they must paste the new connection code. See the backlog.
 
 ### Security
 
@@ -79,7 +89,7 @@ Known limits:
 - [x] Shell characters in the log path or in the command inputs
 - [x] Password guessing on one email
 - [x] A copied login cookie is used after logout
-- [ ] A user reads another user's log
+- [x] A user reads another user's log
 - [ ] AWS itself refuses other commands and untagged servers
 - [ ] Secrets inside log lines. Decide whether to hide common patterns, and warn users that viewers can see them.
 - [ ] SSM may keep each command's output in the user's AWS account for a while, so log lines could be visible in its
@@ -87,11 +97,16 @@ Known limits:
 
 ### Live view
 
-- [ ] The tab is hidden, the laptop sleeps or the network drops: stop, then catch up
-- [ ] The user is logged out while watching
-- [ ] Many viewers or many tabs: don't multiply AWS requests
-- [ ] The page stays open all day: keep only the latest lines in memory
-- [ ] The user scrolls up to read: don't jump back to the bottom
+- [x] The tab is hidden or the network drops: stop, then catch up
+- [x] The user is logged out while watching
+- [x] Many tabs: don't multiply AWS requests
+- [x] The page stays open all day: keep only the latest 5,000 lines
+- [x] The user scrolls up to read: don't jump back to the bottom
+
+Known limits:
+
+- After more than 10 minutes away, or an API restart, the page starts again from the last 200 lines.
+- Each API server has its own memory. With several API servers, each would read the log separately.
 
 ## Later stages
 

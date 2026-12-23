@@ -20,6 +20,9 @@ coverage/
 # Files our scripts create
 generated/
 
+# Local test app, not part of the project
+demo/python-app/
+
 # Logs, database copies and temporary files
 *.log
 *.dump

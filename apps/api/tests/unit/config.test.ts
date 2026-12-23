@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { configSchema } from '../../src/config.js'
+
+const DATABASE_URL = 'postgres://x'
+
+describe('settings', () => {
+  it('uses safe defaults', () => {
+    expect(configSchema.parse({ DATABASE_URL })).toEqual({
+      PORT: 4100,
+      DATABASE_URL,
+      COOKIE_SECURE: false,
+      WHATBROKE_PRINCIPAL_ARN: '',
+      DEMO_MODE: false,
+      DEMO_LOG_FILE: '',
+    })
+  })
+
+  it('understands "false" as off', () => {
+    expect(configSchema.parse({ DATABASE_URL, DEMO_MODE: 'false', COOKIE_SECURE: 'true' })).toMatchObject({
+      DEMO_MODE: false,
+      COOKIE_SECURE: true,
+    })
+  })
+
+  it.each([
+    ['no database', {}],
+    ['a port that is not a number', { DATABASE_URL, PORT: 'abc' }],
+    ['a broken ARN', { DATABASE_URL, WHATBROKE_PRINCIPAL_ARN: 'my-user' }],
+  ])('refuses to start with %s', (_, env) => {
+    expect(() => configSchema.parse(env)).toThrow()
+  })
+})

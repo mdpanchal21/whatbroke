@@ -213,3 +213,48 @@ button:disabled {
 .copy code {
   flex: 1 1 14rem;
 }
+.log-bar {
+  align-items: center;
+}
+.log {
+  height: max(20rem, calc(100vh - 24rem));
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  font: 0.8125rem/1.6 ui-monospace, monospace;
+}
+.log div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notice[role='alert'] {
+  margin-block: 1rem;
+}
+.log-bar input[type='search'] {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.log .problem {
+  margin-left: -0.6rem;
+  padding-left: calc(0.6rem - 3px);
+  border-left: 3px solid var(--bad);
+  color: var(--bad);
+}
+.log .log-notice {
+  color: var(--warn);
+  font-style: italic;
+}
+.log mark {
+  background: light-dark(#ffe28a, #6b5200);
+  color: inherit;
+}
+.log-frame {
+  position: relative;
+}
+.log-frame > button {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1rem;
+}
