@@ -1,4 +1,4 @@
-import { and, asc, eq, notInArray, sql } from 'drizzle-orm'
+import { and, asc, eq, notInArray, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import type { FoundServer, Gateway } from '../../aws/gateway.js'
 import type { Database } from '../../database/database.js'
@@ -41,13 +41,17 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
     })
   const view = async (userId: string, id: string) => (await list(userId, id))[0]
 
-  /** Saves a successful check: the connection's details and the servers AWS returned. All of it, or nothing. */
-  const save = (userId: string, id: string, found: FoundServer[], details?: ConnectionDetails) =>
+  /**
+   * Saves a successful check: the connection's details and the servers AWS returned. All of it, or nothing.
+   * With `onlyIf`, an answer that came too late is dropped, because the user connected again in the meantime.
+   */
+  const save = (userId: string, id: string, found: FoundServer[], details?: ConnectionDetails, onlyIf?: SQL) =>
     db.transaction(async (tx) => {
-      await tx
+      const updated = await tx
         .update(awsConnections)
         .set({ ...details, status: 'connected', lastCheckedAt: sql`now()` })
-        .where(owned(userId, id))
+        .where(and(owned(userId, id), onlyIf))
+      if (updated.rowCount !== 1) return
       // Servers that lost the tag, or were deleted, disappear from the list.
       await tx.delete(servers).where(
         and(
@@ -124,13 +128,14 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
       const gateway = kind === 'demo' ? demo : aws
       if (!gateway) throw new UserError(400, 'Demo mode is off')
       if (kind === 'aws' && !roleArn) throw new UserError(400, 'Finish connecting this AWS account first')
+      const sameRole = roleArn ? eq(awsConnections.roleArn, roleArn) : undefined
       try {
-        await save(userId, id, await gateway.listServers({ region, roleArn: roleArn ?? '', externalId }))
+        await save(userId, id, await gateway.listServers({ region, roleArn: roleArn ?? '', externalId }), undefined, sameRole)
       } catch (err) {
         await db
           .update(awsConnections)
           .set({ status: 'error', lastCheckedAt: sql`now()` })
-          .where(owned(userId, id))
+          .where(and(owned(userId, id), sameRole))
         throw err
       }
       return view(userId, id)

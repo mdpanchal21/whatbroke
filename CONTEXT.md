@@ -20,7 +20,7 @@ WhatBroke shows the same log file in the browser. The user connects their AWS ac
 that can do one thing: read **one log file** on servers they have **tagged**. It works for an app in any language,
 because it reads files and not code.
 
-**Now:** accounts, the "Connect AWS" page, the server list, live log lines and demo mode are built.
+**Now:** accounts, the "Connect AWS" page, the server list, live log lines, saving logs and demo mode are built.
 **Next:** testing on a real AWS account, following [docs/AWS-TEST.md](docs/AWS-TEST.md).
 **Not proven yet:** nothing has run on a real AWS account.
 
@@ -57,6 +57,7 @@ Don't reopen these without a new reason.
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
 | Saving logs is off by default | Log lines can hold private data, so the user decides. Turning it off asks whether to keep the saved lines. |
 | Saved lines are deleted after 7 days, or above 20 MB per server | The database can't fill up, and old private data doesn't pile up |
+| The background worker runs inside the API | No extra service to run. Its state is in PostgreSQL, so restarts and several copies are safe. |
 | Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
 
@@ -72,7 +73,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/modules/auth/` | Signup, login, sessions, password hashing |
 | `apps/api/src/modules/connections/` | AWS connections, connection code, setup guide PDF |
 | `apps/api/src/modules/servers/` | One server and its log. `log-streams.ts` shares one read of each server between all open tabs. |
-| `apps/api/src/modules/saved-logs/` | Saving log lines when the user turns it on, and hiding secrets in them |
+| `apps/api/src/modules/saved-logs/` | Saving log lines when the user turns it on, and hiding secrets in them. `log-saver.ts` is the background worker. |
 | `apps/api/src/aws/gateway.ts` | Talks to AWS, plus the demo version |
 | `apps/api/src/aws/log-output.ts` | Reads the output of the log command |
 | `apps/api/src/database/schema.ts` | Every table and its rules, written with Drizzle ORM |

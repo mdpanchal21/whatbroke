@@ -26,7 +26,7 @@ export function connectionsRoutes(
 
   router.get('/:id', async (req, res) => {
     const { id, userId } = await connections.find(currentUser(res).id, req.params.id)
-    res.json({ connection: await connections.view(userId, id), savedLines: await savedLogs.count(id), principalArn })
+    res.json({ connection: await connections.view(userId, id), saved: await savedLogs.status(id), principalArn })
   })
 
   router.get('/:id/setup-guide.pdf', async (req, res) => {

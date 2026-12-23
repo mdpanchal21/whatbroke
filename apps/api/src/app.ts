@@ -18,11 +18,17 @@ const TEMPLATE = fileURLToPath(new URL('../../../aws/connect-template.json', imp
 
 export type AppOptions = ConnectionOptions & { cookieSecure: boolean }
 
-export function createApp(db: Database, options: AppOptions) {
-  const auth = createAuthService(db)
-  const connections = createConnectionsService(db, options)
-  const savedLogs = createSavedLogsService(db)
-  const servers = createServersService(db, options, savedLogs)
+/** Everything the app can do, without the web part. The background worker uses the same services. */
+export const createServices = (db: Database, options: ConnectionOptions) => ({
+  auth: createAuthService(db),
+  connections: createConnectionsService(db, options),
+  savedLogs: createSavedLogsService(db),
+  servers: createServersService(db, options),
+})
+export type Services = ReturnType<typeof createServices>
+
+export function createApp(db: Database, options: AppOptions, services: Services = createServices(db, options)) {
+  const { auth, connections, savedLogs, servers } = services
 
   const app = express()
   // Security headers. Browsers may only be told "always use HTTPS" when the site really has HTTPS.

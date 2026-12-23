@@ -7,6 +7,7 @@ import {
   customType,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -26,6 +27,8 @@ export const users = pgTable(
     id: id(),
     email: text('email').notNull().unique(),
     passwordHash: text('password_hash').notNull(),
+    // Saving logs in the background pauses for users who stay away for a long time.
+    lastLoginAt: time('last_login_at').notNull().defaultNow(),
     createdAt: createdAt(),
   },
   (t) => [check('users_email_lowercase', sql`${t.email} = lower(${t.email})`)],
@@ -99,10 +102,17 @@ export const servers = pgTable(
     name: text('name').notNull().default(''),
     online: boolean('is_online').notNull().default(false),
     lastSeenAt: time('last_seen_at'),
+    // Saving logs in the background. The next time is moved forward when a read starts, so two workers never take the
+    // same server, and a crashed worker's servers become free again.
+    nextSaveAt: time('next_save_at').notNull().defaultNow(),
+    lastSaveAt: time('last_save_at'), // the last read that worked, even if the log had nothing new
+    saveFailures: integer('save_failures').notNull().default(0),
+    saveError: text('save_error'), // shown to the user, so never a raw error
     createdAt: createdAt(),
   },
   (t) => [
     index('servers_user_idx').on(t.userId),
+    index('servers_next_save_idx').on(t.nextSaveAt),
     unique('servers_id_user').on(t.id, t.userId),
     unique('servers_connection_instance').on(t.connectionId, t.instanceId),
     check('servers_instance_id', sql`${t.instanceId} ~ '^i-[0-9a-f]{8,17}$'`),

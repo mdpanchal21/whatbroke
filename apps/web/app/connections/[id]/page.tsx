@@ -4,13 +4,13 @@ import { SaveLogsSwitch } from '@/components/save-logs-switch'
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout'
 import { Status } from '@/components/status'
 import { load } from '@/lib/server-api'
-import type { Connection } from '@/lib/types'
+import type { Connection, Saved } from '@/lib/types'
 
-type Data = { connection: Connection; principalArn: string; savedLines: number }
+type Data = { connection: Connection; principalArn: string; saved: Saved }
 
 export default async function ConnectionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { connection: c, principalArn, savedLines } = await load<Data>(`/connections/${encodeURIComponent(id)}`)
+  const { connection: c, principalArn, saved } = await load<Data>(`/connections/${encodeURIComponent(id)}`)
   const demo = c.kind === 'demo'
   return (
     <>
@@ -27,7 +27,7 @@ export default async function ConnectionPage({ params }: { params: Promise<{ id:
         <>
           <Servers connection={c} />
           <Container title="Save logs">
-            <SaveLogsSwitch id={c.id} on={c.saveLogs} savedLines={savedLines} />
+            <SaveLogsSwitch id={c.id} on={c.saveLogs} saved={saved} anyOnline={c.servers.some((s) => s.online)} />
           </Container>
         </>
       )}

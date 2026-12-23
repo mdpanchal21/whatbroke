@@ -15,6 +15,13 @@
       "when": 1798022665652,
       "tag": "0001_save-logs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798023800909,
+      "tag": "0002_background-saving",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,10 @@ export function createAuthService(db: Database) {
   const startSession = async (userId: string) => {
     const token = randomBytes(32).toString('base64url')
     await db.delete(sessions).where(and(eq(sessions.userId, userId), lte(sessions.expiresAt, sql`now()`)))
+    await db
+      .update(users)
+      .set({ lastLoginAt: sql`now()` })
+      .where(eq(users.id, userId))
     await db.insert(sessions).values({ tokenHash: hashToken(token), userId, expiresAt: new Date(Date.now() + SESSION_MS) })
     return token
   }

@@ -13,6 +13,13 @@ export type Connection = {
   servers: Server[]
 }
 
+/** How saving logs is going. `problems` lists online servers whose last read failed. */
+export type Saved = {
+  lines: number
+  secondsSinceRead: number | null
+  problems: { instanceId: string; name: string; message: string }[]
+}
+
 export type ServerDetails = {
   id: string
   instanceId: string

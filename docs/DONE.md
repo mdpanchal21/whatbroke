@@ -2,6 +2,21 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Saving logs in the background
+
+- With "Save logs" on, a worker inside the API saves new lines even when nobody has WhatBroke open.
+- A quiet server is read every 30 seconds, and a busy one every 5. After a failure the wait doubles, up to 10 minutes.
+- Its state is in the database: it continues after a restart, and two copies of the API never read the same server at once.
+- The server list is checked every 5 minutes, so started, stopped and newly tagged servers are noticed.
+- The connection page shows when a server was last read, and which servers can't be saved and why.
+- Saving pauses for a user who has not logged in for 30 days, and continues after the next login.
+
+**Checked:** 160 API tests, 60 website tests, linting, type checks and a production build. Against a simulated AWS, with no page
+open: an error was saved, nothing was repeated or lost over an API restart, and a deleted stack was reported on the page.
+
+**Known:** a log that grows faster than about 4 KB per second is not saved completely, and a note shows what was skipped.
+One worker reads at most 10 servers at the same time. How AWS limits this many commands is not tested yet.
+
 ## Save logs switch
 
 - One switch per connection, off by default. When it is off, nothing from the log goes in the database.
@@ -14,9 +29,7 @@ Newest first. Everything here was checked locally. **Nothing has run on a real A
 **Checked:** 148 API tests, 53 website tests, linting, type checks and a production build. Turning on, saving, cancel, keep and
 delete were also tried in Chrome against a simulated AWS.
 
-**Known:** lines are saved only while someone has a log page open. If nobody looks for a long time, only the newest 20 KB of
-the gap is saved, with a note about what was skipped. There is no page to view saved lines yet. Hiding secrets can't catch
-everything.
+**Known:** there is no page to view saved lines yet. Hiding secrets can't catch everything.
 
 ## Theme
 
