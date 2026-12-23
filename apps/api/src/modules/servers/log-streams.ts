@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { UserError } from '../errors.js'
-import { FIRST_READ, type Cursor, type LogChunk } from '../aws/log-output.js'
+import { UserError } from '../../shared/errors.js'
+import { FIRST_READ, type Cursor, type LogChunk } from '../../aws/log-output.js'
 
 /** `notice` marks a message from us, such as skipped lines, shown at the right place in the log. */
 export type Entry = { seq: number; text: string; notice?: true }

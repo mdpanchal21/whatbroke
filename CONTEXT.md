@@ -65,16 +65,15 @@ Don't reopen these without a new reason.
 | `aws/document.mjs` | Builds the SSM document and holds the allowed log path pattern |
 | `aws/build-template.mjs` | Builds `aws/connect-template.json`, the CloudFormation template |
 | `aws/test-read-log.sh`, `aws/template.test.mjs` | Tests for the above |
-| `apps/api/src/app.ts` | Express app and routes |
-| `apps/api/src/auth/` | Signup, login, sessions, password hashing |
-| `apps/api/src/connections/routes.ts`, `connection-code.ts` | AWS connections and servers |
-| `apps/api/src/connections/setup-guide.ts` | The setup guide PDF |
-| `apps/api/src/servers/routes.ts` | One server and its log |
+| `apps/api/src/server.ts`, `app.ts` | Starts the API; connects services and routes |
+| `apps/api/src/modules/auth/` | Signup, login, sessions, password hashing |
+| `apps/api/src/modules/connections/` | AWS connections, connection code, setup guide PDF |
+| `apps/api/src/modules/servers/` | One server and its log. `log-streams.ts` shares one read of each server between all open tabs. |
 | `apps/api/src/aws/gateway.ts` | Talks to AWS, plus the demo version |
-| `apps/api/src/servers/log-streams.ts` | Shares one read of each server between all open tabs |
 | `apps/api/src/aws/log-output.ts` | Reads the output of the log command |
 | `apps/api/src/database/schema.ts` | Every table and its rules, written with Drizzle ORM |
 | `apps/api/src/database/database.ts` | Connects Drizzle and applies migrations |
+| `apps/api/src/shared/` | Settings, error messages and safe error logging |
 | `apps/api/drizzle/` | Migrations that Drizzle generates from `schema.ts`. Never edit them by hand. |
 | `apps/web/app/` | Next.js pages |
 | `apps/web/components/log-view.tsx`, `lib/use-live-log.ts` | The live log page |
@@ -134,8 +133,8 @@ we were too far behind. `rotated=1` means the file was replaced or emptied.
   `npm run migration:generate -w apps/api`, read the generated file, then restart the API. A test fails if you forget.
 - Log errors with `logError`. Drizzle's own message contains the values of the failed query.
 - Demo data must always be labelled as a demo.
-- API code is grouped by feature: `auth`, `connections`, `servers`, `aws` and `database`. Each `routes.ts` holds that
-  feature's routes. Only files used everywhere sit directly in `src`.
+- API code is grouped by feature in `apps/api/src/modules`. `*.routes.ts` handles the request and reply, `*.service.ts`
+  holds the logic and database queries, and `*.validation.ts` checks the input. Services never use Express.
 - `UserError` messages are shown to users. Other errors are logged and hidden.
 - Read `apps/web/AGENTS.md` before web changes. This Next.js version differs from older ones.
 - Run `npm run lint` and `npm run format` before a commit. ESLint uses its own TypeScript 6 from the project root,

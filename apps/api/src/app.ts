@@ -3,17 +3,25 @@ import cookieParser from 'cookie-parser'
 import { sql } from 'drizzle-orm'
 import express from 'express'
 import helmet from 'helmet'
-import { authRouter, requireUser } from './auth/routes.js'
-import { connectionsRouter, type ConnectionOptions } from './connections/routes.js'
 import type { Database } from './database/database.js'
-import { errorHandler, logError, UserError } from './errors.js'
-import { serversRouter } from './servers/routes.js'
+import { requireUser } from './modules/auth/auth.middleware.js'
+import { authRoutes } from './modules/auth/auth.routes.js'
+import { createAuthService } from './modules/auth/auth.service.js'
+import { connectionsRoutes } from './modules/connections/connections.routes.js'
+import { createConnectionsService, type ConnectionOptions } from './modules/connections/connections.service.js'
+import { serversRoutes } from './modules/servers/servers.routes.js'
+import { createServersService } from './modules/servers/servers.service.js'
+import { errorHandler, logError, UserError } from './shared/errors.js'
 
 const TEMPLATE = fileURLToPath(new URL('../../../aws/connect-template.json', import.meta.url))
 
 export type AppOptions = ConnectionOptions & { cookieSecure: boolean }
 
 export function createApp(db: Database, options: AppOptions) {
+  const auth = createAuthService(db)
+  const connections = createConnectionsService(db, options)
+  const servers = createServersService(db, options)
+
   const app = express()
   // Security headers. Browsers may only be told "always use HTTPS" when the site really has HTTPS.
   app.use(helmet({ strictTransportSecurity: options.cookieSecure }))
@@ -31,9 +39,9 @@ export function createApp(db: Database, options: AppOptions) {
   })
 
   app.get('/connect-template.json', (_req, res) => res.download(TEMPLATE))
-  app.use('/auth', authRouter(db, options))
-  app.use('/connections', requireUser(db), connectionsRouter(db, options))
-  app.use('/servers', requireUser(db), serversRouter(db, options))
+  app.use('/auth', authRoutes(auth, options))
+  app.use('/connections', requireUser(auth), connectionsRoutes(connections, options))
+  app.use('/servers', requireUser(auth), serversRoutes(servers))
 
   app.use(() => {
     throw new UserError(404, 'Not found')

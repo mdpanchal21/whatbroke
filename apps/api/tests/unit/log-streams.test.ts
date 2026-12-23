@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UserError } from '../../src/errors.js'
+import { UserError } from '../../src/shared/errors.js'
 import type { Cursor, LogChunk } from '../../src/aws/log-output.js'
-import { LogStreams, type Update } from '../../src/servers/log-streams.js'
+import { LogStreams, type Update } from '../../src/modules/servers/log-streams.js'
 import { chunk } from '../helpers/app.js'
 
 let time = 0

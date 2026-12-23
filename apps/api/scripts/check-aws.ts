@@ -2,7 +2,7 @@
 import { SSMClient } from '@aws-sdk/client-ssm'
 import { fromTemporaryCredentials } from '@aws-sdk/credential-providers'
 import { checkAws } from '../src/aws/aws-check.js'
-import { parseConnectionCode } from '../src/connections/connection-code.js'
+import { parseConnectionCode } from '../src/modules/connections/connection-code.js'
 import { awsGateway } from '../src/aws/gateway.js'
 import { FIRST_READ } from '../src/aws/log-output.js'
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
-import { UserError } from '../../src/errors.js'
+import { UserError } from '../../src/shared/errors.js'
 import type { FoundServer, Target } from '../../src/aws/gateway.js'
 import { CODE, createConnection, fakeServer, login, options, sameUser } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'

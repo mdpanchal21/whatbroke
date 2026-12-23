@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
-import { UserError } from '../../src/errors.js'
+import { UserError } from '../../src/shared/errors.js'
 import type { Gateway } from '../../src/aws/gateway.js'
 import { FIRST_READ } from '../../src/aws/log-output.js'
 import { chunk, connect, fakeServer, login, options, sameUser, ROLE_ARN } from '../helpers/app.js'

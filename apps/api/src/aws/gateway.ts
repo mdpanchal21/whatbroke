@@ -10,7 +10,7 @@ import {
   type GetCommandInvocationResult,
 } from '@aws-sdk/client-ssm'
 import { fromTemporaryCredentials } from '@aws-sdk/credential-providers'
-import { UserError } from '../errors.js'
+import { UserError } from '../shared/errors.js'
 import { parseLogOutput, type Cursor, type LogChunk } from './log-output.js'
 
 export type FoundServer = { instanceId: string; name: string; online: boolean; lastSeenAt: Date | null }

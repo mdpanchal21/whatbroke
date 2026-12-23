@@ -1,6 +1,6 @@
 import pg from 'pg'
 import { createApp } from './app.js'
-import { config } from './config.js'
+import { config } from './shared/config.js'
 import { createDatabase } from './database/database.js'
 import { awsGateway, demoGateway } from './aws/gateway.js'
 

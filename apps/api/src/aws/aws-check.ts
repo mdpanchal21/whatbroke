@@ -1,5 +1,5 @@
 import { DescribeInstanceInformationCommand, ListCommandsCommand, SendCommandCommand, type SSMClient } from '@aws-sdk/client-ssm'
-import type { ConnectionDetails } from '../connections/connection-code.js'
+import type { ConnectionDetails } from '../modules/connections/connection-code.js'
 import type { LogChunk } from './log-output.js'
 
 type Client = Pick<SSMClient, 'send'>

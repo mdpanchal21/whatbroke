@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx src/database/migrate.ts && tsx watch src/index.ts",
+    "dev": "tsx src/database/migrate.ts && tsx watch src/server.ts",
     "migration:generate": "drizzle-kit generate",
     "migration:show": "tsx scripts/migration.ts show",
     "migration:run": "tsx src/database/migrate.ts",

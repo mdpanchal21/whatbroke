@@ -1,7 +1,7 @@
 // npm run migration:show | npm run migration:revert
 import { createInterface } from 'node:readline/promises'
 import pg from 'pg'
-import { config } from '../src/config.js'
+import { config } from '../src/shared/config.js'
 import { listMigrations, revertLastMigration } from './migration-tools.js'
 
 const confirm = async (name: string, statements: string[]) => {

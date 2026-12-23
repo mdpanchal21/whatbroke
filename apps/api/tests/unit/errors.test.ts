@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from 'drizzle-orm'
 import { expect, it, vi } from 'vitest'
-import { logError } from '../../src/errors.js'
+import { logError } from '../../src/shared/errors.js'
 
 it('logs a failed query without its values, because they can be private', () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})

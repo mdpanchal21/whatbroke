@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { config } from '../config.js'
+import { config } from '../shared/config.js'
 import { runMigrations } from './database.js'
 
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL })

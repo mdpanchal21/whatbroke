@@ -1,4 +1,4 @@
-import { UserError } from '../errors.js'
+import { UserError } from '../shared/errors.js'
 
 /** Where the last read stopped. Kept as text because inode numbers can be too big for a JS number. */
 export type Cursor = { inode: string; offset: string }

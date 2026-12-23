@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configSchema, describeProblems } from '../../src/config.js'
+import { configSchema, describeProblems } from '../../src/shared/config.js'
 
 const DATABASE_URL = 'postgres://x'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hashPassword, verifyPassword } from '../../src/auth/password.js'
+import { hashPassword, verifyPassword } from '../../src/modules/auth/password.js'
 
 describe('passwords', () => {
   it('accepts only the right password, and never makes the same hash twice', async () => {

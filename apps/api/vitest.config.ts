@@ -6,7 +6,7 @@ export default defineConfig({
     coverage: {
       include: ['src/**'],
       // These two only start the real program. The setup guide's steps cover them.
-      exclude: ['src/index.ts', 'src/database/migrate.ts'],
+      exclude: ['src/server.ts', 'src/database/migrate.ts'],
       reporter: ['text'],
       thresholds: { lines: 95, functions: 90, statements: 95, branches: 85 },
     },

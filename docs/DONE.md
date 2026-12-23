@@ -5,7 +5,7 @@ Newest first. Everything here was checked locally. **Nothing has run on a real A
 ## Code quality, folders and security headers
 
 - ESLint and Prettier for the whole project: `npm run lint` and `npm run format`.
-- API code is grouped into feature folders.
+- API code is grouped by feature, with routes, services and validation in separate files.
 - Security headers on the website and the API. Other sites can't show WhatBroke in a frame.
 
 **Checked:** 113 API tests, 22 website tests, linting, type checks and a production build. The headers were read from the

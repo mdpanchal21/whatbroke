@@ -1,4 +1,4 @@
-import { UserError } from '../errors.js'
+import { UserError } from '../../shared/errors.js'
 
 export type ConnectionDetails = { region: string; roleArn: string; documentName: string; logPath: string }
 
