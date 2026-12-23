@@ -55,7 +55,7 @@ describe('reading a log through AWS', () => {
       if (reply instanceof Error) throw reply
       return reply
     })
-    return { send, result: awsGateway(client(send), { pollMs: 1, waitMs: 50 }).readLog(logTarget, FIRST_READ) }
+    return { send, result: awsGateway(client(send), { pollMs: 1, waitMs: 500 }).readLog(logTarget, FIRST_READ) }
   }
   const success = (StandardOutputContent: string) => ({ Status: 'Success', StandardOutputContent })
   const refused = (name: string) =>

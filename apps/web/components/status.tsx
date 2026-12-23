@@ -4,6 +4,9 @@ const LABELS = {
   error: 'Check failed',
   online: 'Online',
   offline: 'Offline',
+  open: 'Open',
+  back: 'Came back',
+  fixed: 'Fixed',
 }
 
 const ICONS = {
@@ -19,8 +22,10 @@ export const StatusIcon = ({ kind }: { kind: keyof typeof ICONS }) => (
   </svg>
 )
 
+const GOOD = ['connected', 'online', 'fixed']
+
 export function Status({ value }: { value: keyof typeof LABELS }) {
-  const kind = value === 'pending' ? 'waiting' : value === 'connected' || value === 'online' ? 'good' : 'bad'
+  const kind = value === 'pending' ? 'waiting' : GOOD.includes(value) ? 'good' : 'bad'
   return (
     <span className={`status ${value}`}>
       <StatusIcon kind={kind} />

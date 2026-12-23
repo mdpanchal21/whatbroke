@@ -33,6 +33,9 @@ const ROUTES = [
   ['GET', '/servers/:id/log', 'login'],
   ['GET', '/servers/:id/saved-log', 'login'],
   ['DELETE', '/servers/:id/saved-log', 'login'],
+  ['GET', '/problems', 'login'],
+  ['GET', '/problems/:id', 'login'],
+  ['PUT', '/problems/:id/fixed', 'login'],
 ] as const
 const ID = '4af5a543-de3f-48e2-bd61-69ab7432f25c'
 const call = (client: ReturnType<typeof request>, method: string, path: string) =>

@@ -1,21 +1,11 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { ago } from '@/lib/ago'
 import { send } from '@/lib/client-api'
 import type { Saved } from '@/lib/types'
 import { useAction } from '@/lib/use-action'
-
-const UPDATE_EVERY_MS = 15_000
-
-const ago = (seconds: number) => {
-  const [n, unit] =
-    seconds < 60
-      ? [seconds, 'second']
-      : seconds < 3600
-        ? [Math.floor(seconds / 60), 'minute']
-        : [Math.floor(seconds / 3600), 'hour']
-  return `${n} ${unit}${n === 1 ? '' : 's'} ago`
-}
+import { useAutoRefresh } from '@/lib/use-auto-refresh'
 
 type Props = { id: string; on: boolean; saved: Saved; anyOnline: boolean }
 
@@ -23,13 +13,7 @@ export function SaveLogsSwitch({ id, on, saved, anyOnline }: Props) {
   const router = useRouter()
   const { busy, error, run } = useAction()
   const question = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (!on) return
-    const timer = setInterval(() => {
-      if (!document.hidden) router.refresh()
-    }, UPDATE_EVERY_MS)
-    return () => clearInterval(timer)
-  }, [on, router])
+  useAutoRefresh(on)
 
   const progress = !anyOnline
     ? 'No server is online, so there is nothing to read'
@@ -70,8 +54,8 @@ export function SaveLogsSwitch({ id, on, saved, anyOnline }: Props) {
         {on
           ? 'New log lines are saved all the time, even when nobody has WhatBroke open. Saving pauses if you do not log in for 30 days.'
           : 'Nothing new is saved. Logs are only read from your server while you look at them.'}{' '}
-        To see saved lines, open a server&apos;s log and choose Saved. They are deleted after 7 days, or sooner if a server has
-        more than 20 MB.
+        To see saved lines, open a server&apos;s log and choose Saved. Errors in them are grouped under Problems. They are deleted
+        after 7 days, or sooner if a server has more than 20 MB.
       </p>
       <p className="muted">
         We hide what looks like a password, token, key or email before saving, but we can&apos;t catch everything. Saving runs a

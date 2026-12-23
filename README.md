@@ -22,7 +22,8 @@ browser instead, using AWS access that can read one file and nothing else on the
 | Live updates, pause, search and highlighted errors | Built, tested with simulated AWS replies |
 | Save logs in the background if you choose to, kept for 7 days | Built, tested with a simulated AWS |
 | View, search and delete saved logs | Built, tested with a simulated AWS |
-| Error grouping, Slack and email alerts | Later |
+| Problems page: the same errors grouped, with stack trace and "Mark as fixed" | Built, tested with a simulated AWS |
+| Slack and email alerts | Later |
 | Server health, AWS costs, change history, AI summary | Later |
 
 ## How it works

@@ -20,6 +20,23 @@ export type Saved = {
   problems: { instanceId: string; name: string; message: string }[]
 }
 
+/** The same error on the same server, however often it happened. */
+export type Problem = {
+  id: string
+  title: string
+  count: number
+  fixed: boolean
+  cameBack: boolean
+  firstSeenAt: string
+  lastSeenAt: string
+  secondsSinceSeen: number
+  instanceId: string
+  serverId: string | null
+  serverName: string | null
+  connectionId: string
+  connectionName: string
+}
+
 /** What the API sends for one connection. */
 export type ConnectionData = { connection: Connection; principalArn: string; saved: Saved }
 

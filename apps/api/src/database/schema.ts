@@ -158,11 +158,40 @@ export const savedLogPositions = pgTable(
     instanceId: text('instance_id').notNull(),
     inode: text('inode').notNull(),
     offset: text('offset').notNull(),
+    openError: text('open_error'), // the lines of an error at the end of the log, which may still be growing
   },
   (t) => [
     primaryKey({ columns: [t.connectionId, t.instanceId] }),
     foreignKey({
       name: 'saved_log_positions_connection_user_fk',
+      columns: [t.connectionId, t.userId],
+      foreignColumns: [awsConnections.id, awsConnections.userId],
+    }).onDelete('cascade'),
+  ],
+)
+
+// The same error on the same server is one row, however often it happens. Found in saved lines, with secrets hidden.
+export const problems = pgTable(
+  'problems',
+  {
+    id: id(),
+    userId: uuid('user_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    instanceId: text('instance_id').notNull(),
+    fingerprint: text('fingerprint').notNull(), // a hash of the message and place, without numbers and IDs
+    title: text('title').notNull(),
+    trace: text('trace').notNull(),
+    count: integer('count').notNull(),
+    firstSeenAt: time('first_seen_at').notNull().defaultNow(),
+    lastSeenAt: time('last_seen_at').notNull().defaultNow(),
+    fixedAt: time('fixed_at'),
+    cameBack: boolean('came_back').notNull().default(false), // seen again after the user marked it as fixed
+  },
+  (t) => [
+    unique('problems_server_fingerprint').on(t.connectionId, t.instanceId, t.fingerprint),
+    index('problems_user_idx').on(t.userId, t.lastSeenAt),
+    foreignKey({
+      name: 'problems_connection_user_fk',
       columns: [t.connectionId, t.userId],
       foreignColumns: [awsConnections.id, awsConnections.userId],
     }).onDelete('cascade'),

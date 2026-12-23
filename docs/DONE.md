@@ -2,6 +2,24 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Problems page
+
+- Errors in saved logs are grouped: the same error on the same server is one problem, with how many times, first and last
+  seen, and its stack trace.
+- Works for Node.js, Python, Java and Go errors, and for JSON logs. Times, numbers, IDs and line numbers don't matter when
+  comparing two errors. The message and the place in the code do.
+- "Mark as fixed" moves a problem to the Fixed list. If the error happens again, it opens again with the label "Came back".
+- An error that is cut in two by a read is joined and counted once.
+- Problems belong to the saved logs: they are deleted together, after 7 days without the error, and above 500 per server.
+- The top bar has a menu with Connections and Problems.
+
+**Checked:** 217 API tests, 78 website tests, linting, type checks and a production build. Repeated errors on two servers,
+the pages and "Mark as fixed" were also tried in Chrome against a simulated AWS, at desktop and phone size.
+
+**Known:** only errors saved from now on are found, not the lines saved earlier. When a message contains a changing word,
+such as a user name, each one becomes its own problem. Other languages are found, but their traces may be cut short.
+Lines skipped in a very busy log are not counted. There are no alerts yet.
+
 ## Saving logs is chosen while connecting
 
 - The last setup step asks "Save logs?" and explains both answers. Nothing is chosen in advance.

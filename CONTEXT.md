@@ -20,7 +20,7 @@ WhatBroke shows the same log file in the browser. The user connects their AWS ac
 that can do one thing: read **one log file** on servers they have **tagged**. It works for an app in any language,
 because it reads files and not code.
 
-**Now:** accounts, the "Connect AWS" page, the server list, live log lines, saving logs and demo mode are built.
+**Now:** accounts, the "Connect AWS" page, the server list, live log lines, saving logs, the problems page and demo mode are built.
 **Next:** testing on a real AWS account, following [docs/AWS-TEST.md](docs/AWS-TEST.md).
 **Not proven yet:** nothing has run on a real AWS account.
 
@@ -58,6 +58,7 @@ Don't reopen these without a new reason.
 | The user chooses about saving logs while connecting | Log lines can hold private data, so nothing is chosen in advance. It can be changed in the connection's settings. Turning it off asks whether to keep the saved lines. |
 | Saved lines are deleted after 7 days, or above 20 MB per server | The database can't fill up, and old private data doesn't pile up |
 | The background worker runs inside the API | No extra service to run. Its state is in PostgreSQL, so restarts and several copies are safe. |
+| Problems are found while lines are saved, in the same transaction | Each error counts exactly once, also after a crash or restart |
 | Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
 
@@ -74,6 +75,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/modules/connections/` | AWS connections, connection code, setup guide PDF |
 | `apps/api/src/modules/servers/` | One server and its log. `log-streams.ts` shares one read of each server between all open tabs. |
 | `apps/api/src/modules/saved-logs/` | Saving log lines when the user turns it on, and hiding secrets in them. `log-saver.ts` is the background worker. |
+| `apps/api/src/modules/problems/` | Finds errors in saved lines and groups them. `detect-problems.ts` holds the rules. |
 | `apps/api/src/aws/gateway.ts` | Talks to AWS, plus the demo version |
 | `apps/api/src/aws/log-output.ts` | Reads the output of the log command |
 | `apps/api/src/database/schema.ts` | Every table and its rules, written with Drizzle ORM |
@@ -87,7 +89,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/aws/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
 
-**Database:** `users`, `sessions`, `aws_connections`, `servers`, `saved_log_lines`, `saved_log_positions`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
+**Database:** `users`, `sessions`, `aws_connections`, `servers`, `saved_log_lines`, `saved_log_positions`, `problems`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
 
 **API:** the browser reaches it through the web app at `/api/...`.
 
@@ -106,6 +108,9 @@ Don't reopen these without a new reason.
 | `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
 | `GET /servers/:id/saved-log` | Its saved lines. `search`, `hours` and `before` (a line ID) narrow them down. |
 | `DELETE /servers/:id/saved-log` | Delete its saved lines |
+| `GET /problems` | The user's open problems, or the fixed ones with `?fixed=true` |
+| `GET /problems/:id` | One problem with its stack trace |
+| `PUT /problems/:id/fixed` | Mark as fixed, or open again |
 | `GET /connect-template.json` | Download the CloudFormation template |
 
 ## The log command

@@ -149,8 +149,9 @@ export function CodeForm({ id }: { id: string }) {
           <span>
             Yes, save new log lines for 7 days
             <small>
-              Look back at what happened, even if nobody was watching. We read each server about every 30 seconds, and hide what
-              looks like a password, token, key or email before saving. That can&apos;t catch everything.
+              Look back at what happened, even if nobody was watching, and see errors grouped under Problems. We read each server
+              about every 30 seconds, and hide what looks like a password, token, key or email before saving. That can&apos;t
+              catch everything.
             </small>
           </span>
         </label>

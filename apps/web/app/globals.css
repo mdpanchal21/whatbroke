@@ -78,6 +78,23 @@ body {
   font-weight: 700;
   text-decoration: none;
 }
+.top-bar nav {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0 auto 0 1rem;
+}
+.top-bar nav a {
+  color: var(--bar-text);
+  text-decoration: none;
+}
+.top-bar nav a:hover,
+.top-bar nav [aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.35rem;
+}
+.top-bar .brand:has(+ nav) {
+  margin-right: 0;
+}
 .top-bar .email {
   min-width: 0;
   overflow: hidden;
@@ -453,15 +470,35 @@ dialog .row {
   flex: none;
 }
 .connected,
-.online {
+.online,
+.fixed {
   color: var(--good);
 }
 .error,
-.offline {
+.offline,
+.open,
+.back {
   color: var(--bad);
 }
 .pending {
   color: var(--warn);
+}
+
+/* Facts about one thing: a name above each value */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A label with a value to copy */
@@ -539,6 +576,10 @@ dialog .row {
   color: var(--log-text);
   font: 0.8125rem/1.6 var(--mono);
 }
+.log.trace {
+  height: auto;
+  max-height: 40rem;
+}
 .log div {
   padding: 0 1rem;
   white-space: pre-wrap;
@@ -562,7 +603,27 @@ dialog .row {
   bottom: 1rem;
 }
 
+.phone-only {
+  display: none;
+}
+
 @media (max-width: 40rem) {
+  .phone-only {
+    display: block;
+  }
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+  .top-bar .brand:has(+ nav) {
+    margin-right: auto;
+  }
+  .top-bar nav {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    padding-block: 0.35rem;
+  }
   .wide-only {
     display: none;
   }

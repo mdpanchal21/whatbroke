@@ -1,7 +1,9 @@
 import { and, asc, desc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
 import { FIRST_READ, type Cursor, type LogChunk } from '../../aws/log-output.js'
 import type { Database } from '../../database/database.js'
-import { awsConnections, savedLogLines, savedLogPositions, servers } from '../../database/schema.js'
+import { awsConnections, problems, savedLogLines, savedLogPositions, servers } from '../../database/schema.js'
+import { detectProblems } from '../problems/detect-problems.js'
+import { deleteOldProblems, deleteProblems, recordProblems, trimProblems } from '../problems/problems.service.js'
 import { describeRotation, describeSkip } from '../servers/log-streams.js'
 import { hideSecrets } from './hide-secrets.js'
 import type { SavedLogQuery } from './saved-logs.validation.js'
@@ -29,7 +31,7 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
 
   const linesOf = ({ connectionId, instanceId }: Omit<Source, 'documentName'>) =>
     and(eq(savedLogLines.connectionId, connectionId), eq(savedLogLines.instanceId, instanceId))
-  const positionOf = ({ connectionId, instanceId }: Source) =>
+  const positionOf = ({ connectionId, instanceId }: Omit<Source, 'documentName'>) =>
     and(eq(savedLogPositions.connectionId, connectionId), eq(savedLogPositions.instanceId, instanceId))
 
   /**
@@ -55,22 +57,36 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
           .onConflictDoNothing()
         return
       }
-      const moved = await tx
-        .update(savedLogPositions)
-        .set(cursor)
+      const [position] = await tx
+        .select({ openError: savedLogPositions.openError })
+        .from(savedLogPositions)
         .where(and(positionOf(source), eq(savedLogPositions.inode, from.inode), eq(savedLogPositions.offset, from.offset)))
-      if (moved.rowCount !== 1) return
+        .for('update')
+      if (!position) return
 
+      const safeLines = lines.map(hideSecrets)
       const rows = [
         ...(rotated ? [{ ...owner, text: describeRotation, notice: true }] : []),
         ...(skippedBytes > 0 ? [{ ...owner, text: describeSkip(skippedBytes), notice: true }] : []),
-        ...lines.map((line) => ({ ...owner, text: hideSecrets(line) })),
+        ...safeLines.map((text) => ({ ...owner, text })),
       ]
       // In parts, because PostgreSQL allows 65,535 values in one query.
       for (let i = 0; i < rows.length; i += 5_000) await tx.insert(savedLogLines).values(rows.slice(i, i + 5_000))
+
+      // An error at the end of the last read continues here, unless something is missing in between.
+      const openLines = position.openError?.split('\n') ?? []
+      const gap = rotated || skippedBytes > 0
+      const before = gap ? detectProblems(openLines, true).problems : []
+      // Nothing new since the last read means that the error is complete.
+      const now = detectProblems(gap ? safeLines : [...openLines, ...safeLines], lines.length === 0)
+      await recordProblems(tx, owner, [...before, ...now.problems])
+      await tx
+        .update(savedLogPositions)
+        .set({ ...cursor, openError: now.open.length > 0 ? now.open.join('\n') : null })
+        .where(positionOf(source))
     })
 
-  /** Deletes the oldest lines of a server that has more than the limit. */
+  /** Deletes the oldest lines and problems of a server that has more than the limit. */
   const trim = async (source: Source) => {
     const sized = db
       .select({
@@ -86,6 +102,7 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
       .where(sql`${sized.total} > ${maxBytes}`)
       .orderBy(desc(sized.id))
       .limit(1)
+    await trimProblems(db, source)
     if (tooOld) await db.delete(savedLogLines).where(and(linesOf(source), sql`${savedLogLines.id} <= ${tooOld.id}`))
   }
 
@@ -126,7 +143,9 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
         if (choice.enabled) return readSoon(tx, id)
         // Forgotten, so that turning it on later doesn't copy lines written while it was off.
         await tx.delete(savedLogPositions).where(eq(savedLogPositions.connectionId, id))
-        if (!choice.keep) await tx.delete(savedLogLines).where(eq(savedLogLines.connectionId, id))
+        if (choice.keep) return
+        await tx.delete(savedLogLines).where(eq(savedLogLines.connectionId, id))
+        await tx.delete(problems).where(eq(problems.connectionId, id))
       })
     },
 
@@ -155,9 +174,13 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
       return { lines: found.slice(0, PAGE_LINES).reverse(), hasOlder: found.length > PAGE_LINES }
     },
 
-    /** Deletes what is saved for one server. Saving itself goes on if it is turned on. */
+    /** Deletes what is saved for one server, and the problems found in it. Saving itself goes on if it is turned on. */
     async clear(server: Omit<Source, 'documentName'>) {
-      await db.delete(savedLogLines).where(and(linesOf(server), eq(savedLogLines.userId, server.userId)))
+      await db.transaction(async (tx) => {
+        await tx.update(savedLogPositions).set({ openError: null }).where(positionOf(server))
+        await tx.delete(savedLogLines).where(and(linesOf(server), eq(savedLogLines.userId, server.userId)))
+        await deleteProblems(tx, server)
+      })
     },
 
     /** What the connection page shows about saving. */
@@ -178,5 +201,8 @@ export function createSavedLogsService(db: Database, { maxBytes = MAX_BYTES_PER_
   }
 }
 
-export const deleteExpired = (db: Database) =>
-  db.delete(savedLogLines).where(lt(savedLogLines.savedAt, sql`now() - make_interval(days => ${KEEP_DAYS})`))
+/** Lines are deleted some days after they were saved, and problems when they were not seen for as long. */
+export async function deleteExpired(db: Database) {
+  await db.delete(savedLogLines).where(lt(savedLogLines.savedAt, sql`now() - make_interval(days => ${KEEP_DAYS})`))
+  await deleteOldProblems(db, KEEP_DAYS)
+}
