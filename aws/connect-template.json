@@ -1,0 +1,240 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "WhatBroke: allows reading ONE log file on servers tagged WhatBroke=true. It cannot run any other command. Delete this stack to remove access.",
+  "Parameters": {
+    "LogPath": {
+      "Type": "String",
+      "Description": "Full path of the log file, for example /var/log/myapp/app.log. Use the real file, not a symlink.",
+      "AllowedPattern": "^(/[.]?[A-Za-z0-9_][A-Za-z0-9._-]*)+$",
+      "MaxLength": 500,
+      "ConstraintDescription": "must be a full path using only letters, numbers, dots, dashes and underscores"
+    },
+    "ExternalId": {
+      "Type": "String",
+      "Description": "Given by WhatBroke. Do not change it.",
+      "AllowedPattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "WhatBrokePrincipalArn": {
+      "Type": "String",
+      "Description": "The IAM role or user WhatBroke runs as. Given by WhatBroke. Do not change it.",
+      "AllowedPattern": "^arn:aws[a-z-]*:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$"
+    }
+  },
+  "Resources": {
+    "ReadLogDocument": {
+      "Type": "AWS::SSM::Document",
+      "Properties": {
+        "DocumentType": "Command",
+        "DocumentFormat": "JSON",
+        "TargetType": "/AWS::EC2::Instance",
+        "UpdateMethod": "Replace",
+        "Content": {
+          "schemaVersion": "2.2",
+          "description": "WhatBroke: read new lines from one fixed log file",
+          "parameters": {
+            "Inode": {
+              "type": "String",
+              "description": "Inode from the previous read, or 0 for the first read",
+              "default": "0",
+              "allowedPattern": "^(0|[1-9][0-9]{0,17})$"
+            },
+            "Offset": {
+              "type": "String",
+              "description": "Next byte from the previous read",
+              "default": "0",
+              "allowedPattern": "^(0|[1-9][0-9]{0,17})$"
+            }
+          },
+          "mainSteps": [
+            {
+              "action": "aws:runShellScript",
+              "name": "readLog",
+              "precondition": {
+                "StringEquals": [
+                  "platformType",
+                  "Linux"
+                ]
+              },
+              "inputs": {
+                "timeoutSeconds": "15",
+                "runCommand": [
+                  "#!/bin/sh",
+                  "# Prints new lines from ONE fixed log file. SSM runs this as root, so:",
+                  "#  - LOG_PATH is written in when the user creates the document; callers can't change it.",
+                  "#  - Inode and Offset are the only inputs, and the document allows digits only.",
+                  "#  - The opened file must really be LOG_PATH. Otherwise anyone who can write to the",
+                  "#    log folder could swap the log for a symlink to a private file.",
+                  "#",
+                  "# Output: one header line, then the log lines.",
+                  "#   WHATBROKE/1 status=ok inode=<n> start=<byte> next=<byte> skipped=<bytes> rotated=<0|1>",
+                  "#   WHATBROKE/1 status=not_found|not_a_file|symlink",
+                  "# Send inode and next back as Inode and Offset to get the lines that follow.",
+                  "# Inode 0 means \"first read\": the last 200 lines.",
+                  "set -u",
+                  "LC_ALL=C",
+                  "export LC_ALL",
+                  "",
+                  {
+                    "Fn::Sub": "LOG_PATH='${LogPath}'"
+                  },
+                  "INODE='{{ Inode }}'",
+                  "OFFSET='{{ Offset }}'",
+                  "MAX_BYTES=20000 # SSM returns at most 24,000 characters",
+                  "FIRST_LINES=200",
+                  "",
+                  "fail() {",
+                  "  echo \"WHATBROKE/1 status=$1\"",
+                  "  exit 0",
+                  "}",
+                  "",
+                  "[ -e \"$LOG_PATH\" ] || fail not_found",
+                  "[ -f \"$LOG_PATH\" ] || fail not_a_file",
+                  "exec 3<\"$LOG_PATH\"",
+                  "# Checked on the open file, so it can't be swapped between the check and the read.",
+                  "[ \"$(readlink /proc/self/fd/3)\" = \"$LOG_PATH\" ] || fail symlink",
+                  "",
+                  "set -- $(stat -L -c '%i %s' /proc/self/fd/3)",
+                  "inode=$1",
+                  "size=$2",
+                  "",
+                  "rotated=0",
+                  "from=0",
+                  "if [ \"$INODE\" != 0 ]; then",
+                  "  if [ \"$inode\" = \"$INODE\" ] && [ \"$size\" -ge \"$OFFSET\" ]; then",
+                  "    from=$OFFSET",
+                  "  else",
+                  "    rotated=1 # a new file, or the same file was emptied",
+                  "  fi",
+                  "fi",
+                  "",
+                  "# Too far behind: jump to the newest part. Start one byte early, so that dropping",
+                  "# everything up to the first newline never loses a complete line.",
+                  "start=$from",
+                  "jumped=0",
+                  "if [ $((size - from)) -gt \"$MAX_BYTES\" ]; then",
+                  "  start=$((size - MAX_BYTES - 1))",
+                  "  jumped=1",
+                  "fi",
+                  "",
+                  "tmp=$(mktemp)",
+                  "trap 'rm -f \"$tmp\"' EXIT",
+                  "tail -c \"+$((start + 1))\" <&3 | head -c \"$((size - start))\" >\"$tmp\"",
+                  "length=$(wc -c <\"$tmp\")",
+                  "",
+                  "drop=0",
+                  "if [ \"$jumped\" = 1 ]; then",
+                  "  drop=$(head -n 1 \"$tmp\" | wc -c)",
+                  "  [ \"$drop\" -lt \"$length\" ] || drop=0 # one huge line: show part of it",
+                  "fi",
+                  "",
+                  "# Leave an unfinished last line for the next read, unless it alone fills the limit.",
+                  "end=$length",
+                  "if [ \"$length\" -gt 0 ] && [ -n \"$(tail -c 1 \"$tmp\" | tr '\\000' x)\" ]; then",
+                  "  end=$((length - $(tail -n 1 \"$tmp\" | wc -c)))",
+                  "  if [ \"$end\" -le \"$drop\" ]; then",
+                  "    if [ \"$length\" -ge \"$MAX_BYTES\" ]; then end=$length; else end=$drop; fi",
+                  "  fi",
+                  "fi",
+                  "",
+                  "if [ \"$INODE\" = 0 ]; then",
+                  "  keep=$(tail -c \"+$((drop + 1))\" \"$tmp\" | head -c \"$((end - drop))\" | tail -n \"$FIRST_LINES\" | wc -c)",
+                  "  drop=$((end - keep))",
+                  "  skipped=0",
+                  "else",
+                  "  skipped=$((start + drop - from))",
+                  "fi",
+                  "",
+                  "echo \"WHATBROKE/1 status=ok inode=$inode start=$((start + drop)) next=$((start + end)) skipped=$skipped rotated=$rotated\"",
+                  "tail -c \"+$((drop + 1))\" \"$tmp\" | head -c \"$((end - drop))\""
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "WhatBrokeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Lets WhatBroke read one log file on servers tagged WhatBroke=true",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "WhatBrokePrincipalArn"
+                }
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "sts:ExternalId": {
+                    "Ref": "ExternalId"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "ReadOneLogFile",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "OnlyTheReadLogCommand",
+                  "Effect": "Allow",
+                  "Action": "ssm:SendCommand",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${ReadLogDocument}"
+                  }
+                },
+                {
+                  "Sid": "OnlyOnTaggedServers",
+                  "Effect": "Allow",
+                  "Action": "ssm:SendCommand",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "ssm:resourceTag/WhatBroke": "true"
+                    }
+                  }
+                },
+                {
+                  "Sid": "ReadCommandResultAndServerStatus",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ssm:GetCommandInvocation",
+                    "ssm:DescribeInstanceInformation"
+                  ],
+                  "Resource": "*",
+                  "Condition": {
+                    "StringEquals": {
+                      "aws:RequestedRegion": {
+                        "Ref": "AWS::Region"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "ConnectionCode": {
+      "Description": "Copy this into WhatBroke. It contains no secret.",
+      "Value": {
+        "Fn::Sub": "whatbroke1|${AWS::Region}|${WhatBrokeRole.Arn}|${ReadLogDocument}|${LogPath}"
+      }
+    }
+  }
+}
