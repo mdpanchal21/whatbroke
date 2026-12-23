@@ -10,7 +10,7 @@ import {
   type GetCommandInvocationResult,
 } from '@aws-sdk/client-ssm'
 import { fromTemporaryCredentials } from '@aws-sdk/credential-providers'
-import { UserError } from './errors.js'
+import { UserError } from '../errors.js'
 import { parseLogOutput, type Cursor, type LogChunk } from './log-output.js'
 
 export type FoundServer = { instanceId: string; name: string; online: boolean; lastSeenAt: Date | null }
@@ -38,7 +38,11 @@ const createClient = ({ region, roleArn, externalId }: Target): Client =>
 
 // The last three can happen when the role is deleted while we still hold its temporary credentials.
 const DENIED = new Set([
-  'AccessDenied', 'AccessDeniedException', 'UnrecognizedClientException', 'InvalidClientTokenId', 'ExpiredTokenException',
+  'AccessDenied',
+  'AccessDeniedException',
+  'UnrecognizedClientException',
+  'InvalidClientTokenId',
+  'ExpiredTokenException',
 ])
 const MAX_CLIENTS = 500
 
@@ -121,7 +125,10 @@ export const awsGateway = (makeClient = createClient, { pollMs = 500, waitMs = 1
         } while (NextToken)
       } catch (err) {
         forgetIfDenied(target, err)
-        throw explain(err, 'AWS refused access. Check that the stack finished and that you did not change the values we gave you.')
+        throw explain(
+          err,
+          'AWS refused access. Check that the stack finished and that you did not change the values we gave you.',
+        )
       }
       return servers
     },
@@ -147,7 +154,8 @@ export const awsGateway = (makeClient = createClient, { pollMs = 500, waitMs = 1
           'AWS refused to read this log. The server may have lost its WhatBroke tag, or the stack may have been deleted.',
         )
       }
-      if (!result) throw new UserError(504, 'The server did not answer in time. It may be offline or busy. Try again in a moment.')
+      if (!result)
+        throw new UserError(504, 'The server did not answer in time. It may be offline or busy. Try again in a moment.')
       if (result.Status !== 'Success') {
         // Status only: the output could contain the user's log lines.
         console.error(`read-log command ended with status ${result.Status} (${result.StatusDetails})`)
@@ -158,16 +166,27 @@ export const awsGateway = (makeClient = createClient, { pollMs = 500, waitMs = 1
   }
 }
 
-const SCRIPT = new URL('../../../aws/read-log.sh', import.meta.url)
+const SCRIPT = new URL('../../../../aws/read-log.sh', import.meta.url)
 
 /** One pretend server: the demo app. It counts as online while its log is still growing. */
 export const demoGateway = (logFile: string): Gateway => {
-  const lastWrite = () => stat(logFile).then((s) => s.mtime, () => null)
+  const lastWrite = () =>
+    stat(logFile).then(
+      (s) => s.mtime,
+      () => null,
+    )
   const isFresh = (time: Date) => Date.now() - time.getTime() < 15_000
   return {
     async listServers() {
       const lastSeenAt = await lastWrite()
-      return [{ instanceId: 'i-00000000000000000', name: 'demo-server', online: lastSeenAt !== null && isFresh(lastSeenAt), lastSeenAt }]
+      return [
+        {
+          instanceId: 'i-00000000000000000',
+          name: 'demo-server',
+          online: lastSeenAt !== null && isFresh(lastSeenAt),
+          lastSeenAt,
+        },
+      ]
     },
     // Runs the same script that AWS runs on a real server.
     async readLog(_target, cursor) {

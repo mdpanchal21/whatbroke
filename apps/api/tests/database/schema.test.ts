@@ -1,28 +1,22 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
-import { runMigrations } from '../../src/migrations.js'
+import { awsConnections, servers, users } from '../../src/database/schema.js'
 import { createTestDatabase } from '../helpers/database.js'
 
-const { pool, close } = await createTestDatabase()
+const { db, close } = await createTestDatabase()
 afterAll(close)
 
-const id = async (sql: string, args: unknown[]) => (await pool.query(sql, args)).rows[0].id as string
-const addUser = (email: string) =>
-  id('INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id', [email, 'x'])
-const addConnection = (userId: string) =>
-  id("INSERT INTO aws_connections (user_id, name, region) VALUES ($1, 'prod', 'ap-south-1') RETURNING id", [userId])
-const addServer = (userId: string, connectionId: string) =>
-  id("INSERT INTO servers (user_id, connection_id, instance_id) VALUES ($1, $2, 'i-0123456789abcdef0') RETURNING id", [
-    userId,
-    connectionId,
-  ])
-const FOREIGN_KEY = { code: '23503' }
-const CHECK = { code: '23514' }
+const addUser = async (email: string) => (await db.insert(users).values({ email, passwordHash: 'x' }).returning())[0]!.id
+const addConnection = async (userId: string) =>
+  (await db.insert(awsConnections).values({ userId, name: 'prod', region: 'ap-south-1' }).returning())[0]!.id
+const addServer = async (userId: string, connectionId: string, instanceId = 'i-0123456789abcdef0') =>
+  (await db.insert(servers).values({ userId, connectionId, instanceId }).returning())[0]!.id
+const change = (id: string, values: Partial<typeof awsConnections.$inferInsert>) =>
+  db.update(awsConnections).set(values).where(eq(awsConnections.id, id))
+const FOREIGN_KEY = { cause: { code: '23503' } }
+const CHECK = { cause: { code: '23514' } }
 
 describe('database', () => {
-  it('runs migrations only once', async () => {
-    expect(await runMigrations(pool)).toEqual([])
-  })
-
   it("refuses to attach a server to another user's connection", async () => {
     const [alice, bob] = [await addUser('alice@test.dev'), await addUser('bob@test.dev')]
     const connection = await addConnection(alice)
@@ -33,20 +27,21 @@ describe('database', () => {
   it('deletes everything a user owns with the user', async () => {
     const user = await addUser('carol@test.dev')
     await addServer(user, await addConnection(user))
-    await pool.query('DELETE FROM users WHERE id = $1', [user])
-    for (const table of ['aws_connections', 'servers']) {
-      const { rowCount } = await pool.query(`SELECT 1 FROM ${table} WHERE user_id = $1`, [user])
-      expect(rowCount, table).toBe(0)
-    }
+    await db.delete(users).where(eq(users.id, user))
+    expect(await db.$count(awsConnections, eq(awsConnections.userId, user))).toBe(0)
+    expect(await db.$count(servers, eq(servers.userId, user))).toBe(0)
   })
 
-  it('rejects a bad role ARN and a connection marked connected without a role', async () => {
-    const connection = await addConnection(await addUser('dave@test.dev'))
-    await expect(
-      pool.query("UPDATE aws_connections SET role_arn = 'not-an-arn' WHERE id = $1", [connection]),
-    ).rejects.toMatchObject(CHECK)
-    await expect(
-      pool.query("UPDATE aws_connections SET status = 'connected' WHERE id = $1", [connection]),
-    ).rejects.toMatchObject(CHECK)
+  it('refuses bad values, even if app code lets them through', async () => {
+    const user = await addUser('dave@test.dev')
+    const connection = await addConnection(user)
+    await expect(change(connection, { roleArn: 'not-an-arn' })).rejects.toMatchObject(CHECK)
+    await expect(change(connection, { status: 'connected' })).rejects.toMatchObject(CHECK)
+    await expect(change(connection, { name: '' })).rejects.toMatchObject(CHECK)
+    await expect(change(connection, { logPath: 'app.log' })).rejects.toMatchObject(CHECK)
+    await expect(change(connection, { kind: 'other' as 'aws' })).rejects.toMatchObject(CHECK)
+    await expect(change(connection, { status: 'other' as 'error' })).rejects.toMatchObject(CHECK)
+    await expect(addServer(user, connection, 'mi-123')).rejects.toMatchObject(CHECK)
+    await expect(addUser('Upper@test.dev')).rejects.toMatchObject(CHECK)
   })
 })

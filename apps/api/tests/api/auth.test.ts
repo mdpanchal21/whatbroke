@@ -1,12 +1,14 @@
+import { eq } from 'drizzle-orm'
 import request from 'supertest'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/app.js'
+import { sessions, users } from '../../src/database/schema.js'
 import { options } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
-const { pool, close } = await createTestDatabase()
+const { db, close } = await createTestDatabase()
 afterAll(close)
-const app = createApp(pool, options)
+const app = createApp(db, options)
 const account = (email: string) => ({ email, password: 'correct horse' })
 
 describe('accounts', () => {
@@ -28,12 +30,14 @@ describe('accounts', () => {
   it('stores neither the password nor the session token', async () => {
     const res = await request(app).post('/auth/signup').send(account('secret@test.dev'))
     const token = res.headers['set-cookie']![0]!.match(/session=([^;]+)/)![1]!
-    const { rows } = await pool.query(
-      "SELECT u.password_hash, encode(s.token_hash, 'escape') AS token FROM users u JOIN sessions s ON s.user_id = u.id WHERE email = 'secret@test.dev'",
-    )
-    expect(rows[0].password_hash).toMatch(/^scrypt\$/)
-    expect(rows[0].password_hash).not.toContain('correct horse')
-    expect(rows[0].token).not.toContain(token)
+    const [saved] = await db
+      .select()
+      .from(users)
+      .innerJoin(sessions, eq(sessions.userId, users.id))
+      .where(eq(users.email, 'secret@test.dev'))
+    expect(saved!.users.passwordHash).toMatch(/^scrypt\$/)
+    expect(saved!.users.passwordHash).not.toContain('correct horse')
+    expect(saved!.sessions.tokenHash.toString('latin1')).not.toContain(token)
   })
 
   it('refuses duplicates, weak passwords and bad emails', async () => {
@@ -56,15 +60,21 @@ describe('accounts', () => {
   it('refuses an expired session', async () => {
     const agent = request.agent(app)
     await agent.post('/auth/signup').send(account('old@test.dev'))
-    await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE user_id = (SELECT id FROM users WHERE email = 'old@test.dev')")
+    const { user } = (await agent.get('/auth/me')).body
+    await db
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.userId, user.id))
     expect((await agent.get('/auth/me')).status).toBe(401)
   })
 
   it('slows down password guessing for one email only', async () => {
-    const limited = createApp(pool, options)
+    const limited = createApp(db, options)
     await request(limited).post('/auth/signup').send(account('target@test.dev'))
     const guesses = await Promise.all(
-      Array.from({ length: 11 }, () => request(limited).post('/auth/login').send({ email: 'target@test.dev', password: 'guess' })),
+      Array.from({ length: 11 }, () =>
+        request(limited).post('/auth/login').send({ email: 'target@test.dev', password: 'guess' }),
+      ),
     )
     expect(guesses.filter((r) => r.status === 429)).toHaveLength(1)
     expect((await request(limited).post('/auth/login').send(account('real@test.dev'))).status).toBe(200)
@@ -94,7 +104,7 @@ describe('accounts', () => {
   })
 
   it('sends the cookie only over HTTPS when that is switched on', async () => {
-    const secure = createApp(pool, { ...options, cookieSecure: true })
+    const secure = createApp(db, { ...options, cookieSecure: true })
     const res = await request(secure).post('/auth/signup').send(account('https@test.dev'))
     expect(res.headers['set-cookie']![0]).toMatch(/; Secure/)
   })

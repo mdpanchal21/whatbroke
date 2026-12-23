@@ -2,7 +2,45 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
-## Tests reorganised and gaps filled (2026-12-23)
+## Code quality, folders and security headers
+
+- ESLint and Prettier for the whole project: `npm run lint` and `npm run format`.
+- API code is grouped into feature folders.
+- Security headers on the website and the API. Other sites can't show WhatBroke in a frame.
+
+**Checked:** 113 API tests, 22 website tests, linting, type checks and a production build. The headers were read from the
+running site.
+
+**Known:** the website's policy still allows inline scripts, which Next.js needs unless every page gets a one-time code.
+
+## Database moved to Drizzle ORM
+
+- Tables are described in `apps/api/src/database/schema.ts`, and every query uses Drizzle.
+- Migrations are generated from that file. They replace the hand-written SQL files, so an older database must be reset.
+- The rules that keep each user's data separate are still in the database.
+- When a query fails, its values are kept out of the API's logs.
+- Commands to generate, show, run and revert migrations. Revert asks first, and deletes the data in what it removes.
+
+**Checked:** 111 API tests, 22 website tests, type checks and a production build. A clean copy of the project also
+installed, created its tables in a new database, reverted them, and started. One test fails if the tables and the
+migrations don't match. Connecting, live logs and failures were also run against a simulated AWS.
+
+**Known:** `npm audit` reports 4 moderate warnings from `drizzle-kit`, a development tool. They concern a development web
+server that we don't use.
+
+## Setup guide and clearer settings errors
+
+- "Download setup guide (PDF)" on the connection page: steps, what we can and can't access, and fixes for common
+  problems. The connection's own ExternalId and WhatBrokePrincipalArn are filled in.
+- The AWS template has its own button. AWS accepts only the JSON file, so both are needed.
+- A wrong setting stops the API with a short message that names the setting, without showing its value.
+
+**Checked:** 108 API tests, 22 website tests, type checks and a production build. Both files were downloaded through the
+website, and the PDF pages were checked by eye.
+
+**Not checked:** the guide's steps have not been followed on real AWS.
+
+## Tests reorganised and gaps filled
 
 - API tests are sorted into `api`, `database`, `unit` and `helpers`. Website tests are in `components` and `lib`.
 - Every API route is listed in one test, which fails if a new route is added without being listed.
@@ -15,7 +53,7 @@ the program.
 
 **Not covered by automatic tests:** real AWS, and whole pages in a real browser.
 
-## Day 7: ready for real AWS, not finished (2026-12-23)
+## Ready for real AWS, not finished
 
 - The API can receive AWS credentials through `.env`.
 - `npm run check:aws` tries the one thing we may do and six things AWS must refuse.
@@ -28,7 +66,7 @@ app replaced its log file.
 
 **Not done:** everything on a real AWS account, and the recorded demo.
 
-## Day 6: live updates (2026-12-23)
+## Live updates
 
 - New lines appear by themselves about every 3 seconds, only while the page is visible.
 - Pause and resume, search in the loaded lines, and highlighted errors.
@@ -42,9 +80,11 @@ app replaced its log file.
 **Checked:** 45 API tests, 10 log page tests in a simulated browser, type checks and a production build. The API code also
 followed the running demo app's log, and each new line arrived once.
 
-**Not checked:** the live page has not been tested in a real browser by us, and AWS replies were simulated.
+The project owner then tested accounts, the demo, live logs, failures and privacy by hand in a browser, and all worked.
 
-## Day 5: last 200 log lines (2026-12-23)
+**Not checked:** AWS replies were simulated.
+
+## Last 200 log lines
 
 - Click a server to see the last 200 lines of its log, with a Refresh button.
 - Real AWS: sends the fixed command through SSM and waits up to about 15 seconds for the result.
@@ -59,7 +99,7 @@ log. AWS replies were simulated.
 
 The project owner opened the page in a browser and saw the demo log.
 
-## Day 4: accounts and "Connect AWS" (2026-12-22)
+## Accounts and "Connect AWS"
 
 - Signup, login and logout. Passwords use scrypt; sessions last 7 days and only their hashes are stored.
 - 10 failed logins for one email block that email for 15 minutes.
@@ -71,15 +111,15 @@ The project owner opened the page in a browser and saw the demo log.
 **Checked:** 25 API tests, type checks, a production build, and a click-through of the whole site in Chrome,
 including a phone-sized screen and dark mode. AWS replies were simulated.
 
-## Day 3: AWS access template (2026-12-22)
+## AWS access template
 
 - CloudFormation template that creates the fixed read command and the limited role.
 - One output, `ConnectionCode`, to paste into the app.
-- Fixed a day 2 mistake: hidden folders such as `~/.pm2/logs/` were refused as log paths.
+- Hidden folders such as `~/.pm2/logs/` are allowed in log paths.
 
 **Checked:** 9 template tests, and `cfn-lint` found no problems.
 
-## Day 2: log command and demo app (2026-12-22)
+## Log command and demo app
 
 - `aws/read-log.sh`: last 200 lines first, then only new lines. Handles replaced files, emptied files, unfinished
   lines, very long lines and falling behind. Refuses symlinks.
@@ -89,7 +129,7 @@ including a phone-sized screen and dark mode. AWS replies were simulated.
 **Checked:** 19 checks each on Amazon Linux 2023 and Ubuntu 24.04 images. The generated setup script and command also
 ran together on an Amazon Linux image, with `systemctl` faked.
 
-## Day 1: project base (2026-12-22)
+## Project base
 
 - Next.js web app, Express API and PostgreSQL, all running in Docker.
 - Database migrations, and database rules that stop one user's server being linked to another user's connection.

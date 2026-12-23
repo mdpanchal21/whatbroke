@@ -18,7 +18,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1rem/1.5 system-ui, sans-serif;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
 }
 header,
 main {
@@ -223,7 +225,9 @@ button:disabled {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel);
-  font: 0.8125rem/1.6 ui-monospace, monospace;
+  font:
+    0.8125rem/1.6 ui-monospace,
+    monospace;
 }
 .log div {
   white-space: pre-wrap;

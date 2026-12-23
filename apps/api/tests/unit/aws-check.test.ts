@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { checkAws, type CheckInput } from '../../src/aws-check.js'
+import { checkAws, type CheckInput } from '../../src/aws/aws-check.js'
 import { chunk } from '../helpers/app.js'
 
 const named = (name: string) => Object.assign(new Error(name), { name })
 const details = { region: 'ap-south-1', roleArn: 'arn:aws:iam::123456789012:role/x', documentName: 'our-doc', logPath: '/a.log' }
-type Sent = { constructor: { name: string }; input: { DocumentName?: string; InstanceIds?: string[]; Parameters?: Record<string, string[]> } }
+type Sent = {
+  constructor: { name: string }
+  input: { DocumentName?: string; InstanceIds?: string[]; Parameters?: Record<string, string[]> }
+}
 
 /** Behaves like a correctly limited AWS role. `allow` opens one hole. */
 const run = (allow?: (c: Sent, externalId?: string) => boolean, extra: Partial<CheckInput> = {}) =>

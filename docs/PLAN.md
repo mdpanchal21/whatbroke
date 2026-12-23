@@ -3,9 +3,7 @@
 What we are building is in [SCOPE.md](SCOPE.md). This file covers how, and what can go wrong.
 Mark an edge case as done only when a test proves it.
 
-## Remaining week 1 work
-
-### Day 7: prove it
+## Remaining work on the first version
 
 - [x] Let the API receive AWS credentials
 - [x] A script that checks what AWS allows and refuses
@@ -28,7 +26,7 @@ for now. The user must not have to change anything in AWS for this.
 - **Keep:** the shared reader, positions, pause and recovery in `log-streams.ts`. Keep polling as a backup.
 - **Check:** the user is still logged in while the connection is open, and that the chosen host allows long connections.
 - **Cost:** after a quiet period, the first new line can be up to about 10 seconds late.
-- **Do it when:** day 7 shows we are near AWS limits, or about 100 people watch at once.
+- **Do it when:** the real AWS test shows we are near AWS limits, or about 100 people watch at once.
 
 SSM can't tell us that a log changed, so the API must keep asking AWS. Streaming through SSM Session Manager would avoid
 that, but it needs new AWS permissions and must be as limited as today's command.
@@ -93,7 +91,7 @@ Known limits:
 - [ ] AWS itself refuses other commands and untagged servers
 - [ ] Secrets inside log lines. Decide whether to hide common patterns, and warn users that viewers can see them.
 - [ ] SSM may keep each command's output in the user's AWS account for a while, so log lines could be visible in its
-      command history. Confirm this on day 7 and tell users.
+      command history. Confirm this on real AWS and tell users.
 
 ### Live view
 

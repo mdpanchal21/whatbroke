@@ -33,10 +33,25 @@ If `id -u` or `id -g` doesn't print `1000`, put your numbers in `.env` as `HOST_
 | Stop | `docker compose stop` |
 | Status | `docker compose ps` |
 | App logs | `docker compose logs -f api web` |
-| Apply a new migration | `docker compose restart api` |
 | Install packages after pulling changes | `docker compose run --rm --no-deps api npm ci` |
 
 `docker compose down -v` **deletes the database**.
+
+### Database migrations
+
+The API applies new migrations each time it starts, so a new computer needs no extra step. In Docker, put
+`docker compose exec api` before each command.
+
+| Task | Command |
+|---|---|
+| Create one after changing `schema.ts` | `npm run migration:generate -w apps/api` |
+| See which are applied | `npm run migration:show -w apps/api` |
+| Apply new ones now | `npm run migration:run -w apps/api` |
+| Undo the newest one | `npm run migration:revert -w apps/api` |
+
+Revert shows what it will do and asks first. **It deletes the data** in the tables or columns it removes, and it can't
+bring back data that a migration deleted. Restarting the API applies the migration again. To throw a migration away,
+revert it, delete it with `npx drizzle-kit drop` in `apps/api`, then change `schema.ts` back.
 
 ## Without Docker
 
@@ -105,6 +120,8 @@ Never commit `.env`. Git already ignores it.
 | API and website | `docker compose exec api npm test` | `npm test`, with `DATABASE_URL` set |
 | API coverage | `docker compose exec api npm run test:coverage -w apps/api` | `npm run test:coverage -w apps/api`, with `DATABASE_URL` set |
 | Types | `docker compose exec api npm run typecheck` | `npm run typecheck` |
+| Code mistakes (ESLint) | `docker compose exec api npm run lint` | `npm run lint` |
+| Fix the code style (Prettier) | `docker compose exec api npm run format` | `npm run format` |
 | Production build | `docker compose exec web npm run build -w apps/web` | `API_INTERNAL_URL=http://localhost:4100 npm run build -w apps/web` |
 
 Where the tests are:

@@ -1,10 +1,10 @@
 // Proves on a real AWS account that WhatBroke can read the log and nothing more. See docs/AWS-TEST.md.
 import { SSMClient } from '@aws-sdk/client-ssm'
 import { fromTemporaryCredentials } from '@aws-sdk/credential-providers'
-import { checkAws } from '../src/aws-check.js'
-import { parseConnectionCode } from '../src/connection-code.js'
-import { awsGateway } from '../src/gateway.js'
-import { FIRST_READ } from '../src/log-output.js'
+import { checkAws } from '../src/aws/aws-check.js'
+import { parseConnectionCode } from '../src/connections/connection-code.js'
+import { awsGateway } from '../src/aws/gateway.js'
+import { FIRST_READ } from '../src/aws/log-output.js'
 
 const [code, externalId, taggedServer, untaggedServer] = process.argv.slice(2)
 if (!code || !externalId || !taggedServer) {

@@ -1,13 +1,16 @@
+import { eq } from 'drizzle-orm'
 import pg from 'pg'
 import request from 'supertest'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/app.js'
+import { createDatabase } from '../../src/database/database.js'
+import { users } from '../../src/database/schema.js'
 import { login, options } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
-const { pool, close } = await createTestDatabase()
+const { db, close } = await createTestDatabase()
 afterAll(close)
-const app = createApp(pool, options)
+const app = createApp(db, options)
 
 /** Every route in the API. Add new routes here, and say whether they need a login. */
 const ROUTES = [
@@ -22,6 +25,7 @@ const ROUTES = [
   ['POST', '/connections/demo', 'login'],
   ['GET', '/connections/:id', 'login'],
   ['DELETE', '/connections/:id', 'login'],
+  ['GET', '/connections/:id/setup-guide.pdf', 'login'],
   ['POST', '/connections/:id/connect', 'login'],
   ['POST', '/connections/:id/refresh', 'login'],
   ['GET', '/servers/:id', 'login'],
@@ -55,6 +59,23 @@ describe('every route', () => {
   })
 })
 
+describe('security headers', () => {
+  it('are sent with every reply, including errors', async () => {
+    for (const path of ['/health', '/nothing-here']) {
+      const { headers } = await request(app).get(path)
+      expect(headers['x-content-type-options']).toBe('nosniff')
+      expect(headers['content-security-policy']).toContain("default-src 'self'")
+      expect(headers).not.toHaveProperty('x-powered-by')
+    }
+  })
+
+  it('ask for HTTPS only when the site uses it', async () => {
+    const secure = createApp(db, { ...options, cookieSecure: true })
+    expect((await request(app).get('/health')).headers).not.toHaveProperty('strict-transport-security')
+    expect((await request(secure).get('/health')).headers).toHaveProperty('strict-transport-security')
+  })
+})
+
 describe('bad requests', () => {
   it('answers unknown addresses with a JSON 404', async () => {
     const res = await request(app).get('/nothing-here')
@@ -72,7 +93,7 @@ describe('bad requests', () => {
   it('ignores a body that is not JSON, so another website cannot submit a form to us', async () => {
     const res = await request(app).post('/auth/signup').type('form').send({ email: 'form@test.dev', password: 'correct horse' })
     expect(res.status).toBe(400)
-    expect((await pool.query("SELECT 1 FROM users WHERE email = 'form@test.dev'")).rowCount).toBe(0)
+    expect(await db.$count(users, eq(users.email, 'form@test.dev'))).toBe(0)
   })
 })
 
@@ -84,7 +105,7 @@ describe('GET /health', () => {
 
   it('returns 503 when the database is unreachable', async () => {
     const dead = new pg.Pool({ connectionString: 'postgres://x:x@127.0.0.1:1/x' })
-    const res = await request(createApp(dead, options)).get('/health')
+    const res = await request(createApp(createDatabase(dead), options)).get('/health')
     expect([res.status, res.body]).toEqual([503, { api: 'ok', database: 'down' }])
     await dead.end()
   })

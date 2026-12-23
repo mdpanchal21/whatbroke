@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configSchema } from '../../src/config.js'
+import { configSchema, describeProblems } from '../../src/config.js'
 
 const DATABASE_URL = 'postgres://x'
 
@@ -28,5 +28,13 @@ describe('settings', () => {
     ['a broken ARN', { DATABASE_URL, WHATBROKE_PRINCIPAL_ARN: 'my-user' }],
   ])('refuses to start with %s', (_, env) => {
     expect(() => configSchema.parse(env)).toThrow()
+  })
+
+  it('names each wrong setting without repeating its value', () => {
+    const { error } = configSchema.safeParse({ DATABASE_URL, WHATBROKE_PRINCIPAL_ARN: 'my-secret', DEMO_MODE: 'maybe' })
+    const message = describeProblems(error!)
+    expect(message).toContain('WHATBROKE_PRINCIPAL_ARN must look like arn:aws:iam::')
+    expect(message).toContain('DEMO_MODE must be true or false')
+    expect(message).not.toContain('my-secret')
   })
 })

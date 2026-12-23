@@ -1,8 +1,8 @@
 import type { Express } from 'express'
 import request from 'supertest'
 import type { AppOptions } from '../../src/app.js'
-import type { FoundServer } from '../../src/gateway.js'
-import type { LogChunk } from '../../src/log-output.js'
+import type { FoundServer } from '../../src/aws/gateway.js'
+import type { LogChunk } from '../../src/aws/log-output.js'
 
 export const PASSWORD = 'correct horse'
 export const ROLE_ARN = 'arn:aws:iam::123456789012:role/stack-WhatBrokeRole-AB12'

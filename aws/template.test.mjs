@@ -15,12 +15,7 @@ test('the saved template is up to date', () => {
 
 test('the role has exactly these permissions', () => {
   const actions = statements.flatMap((s) => s.Action).sort()
-  assert.deepEqual(actions, [
-    'ssm:DescribeInstanceInformation',
-    'ssm:GetCommandInvocation',
-    'ssm:SendCommand',
-    'ssm:SendCommand',
-  ])
+  assert.deepEqual(actions, ['ssm:DescribeInstanceInformation', 'ssm:GetCommandInvocation', 'ssm:SendCommand', 'ssm:SendCommand'])
   assert.equal(Resources.WhatBrokeRole.Properties.ManagedPolicyArns, undefined)
 })
 
@@ -44,7 +39,10 @@ test('the log path is set once, by CloudFormation, and callers cannot change it'
   const dynamic = lines.filter((l) => typeof l !== 'string')
   assert.deepEqual(dynamic, [{ 'Fn::Sub': "LOG_PATH='${LogPath}'" }])
   assert.deepEqual(Object.keys(content.parameters), ['Inode', 'Offset'])
-  const placeholders = lines.filter((l) => typeof l === 'string').join('\n').match(/\{\{.*?\}\}/g)
+  const placeholders = lines
+    .filter((l) => typeof l === 'string')
+    .join('\n')
+    .match(/\{\{.*?\}\}/g)
   assert.deepEqual(placeholders, ['{{ Inode }}', '{{ Offset }}'])
 })
 
@@ -58,7 +56,21 @@ test('inputs refuse shell injection', () => {
 
 test('log path pattern', () => {
   for (const p of ['/var/log/app.log', '/home/ubuntu/.pm2/logs/api-out.log']) assert.ok(matches('LogPath', p), p)
-  for (const p of ['app.log', '/var/../etc/shadow', '/var/./a', '/..', '/...', '/..a', "/a'; id #", '/a b', '/a//b', '/a/', '/$(id)', '/{{x}}', '/a\n']) {
+  for (const p of [
+    'app.log',
+    '/var/../etc/shadow',
+    '/var/./a',
+    '/..',
+    '/...',
+    '/..a',
+    "/a'; id #",
+    '/a b',
+    '/a//b',
+    '/a/',
+    '/$(id)',
+    '/{{x}}',
+    '/a\n',
+  ]) {
     assert.ok(!matches('LogPath', p), JSON.stringify(p))
   }
 })

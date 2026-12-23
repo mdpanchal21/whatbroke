@@ -1,6 +1,6 @@
 # Testing on real AWS
 
-Day 7. Follow this once you have an AWS account. Until every box is ticked, don't claim the project works on real AWS.
+Follow this once you have an AWS account. Until every box is ticked, don't claim the project works on real AWS.
 
 **Safety:** never share or commit access keys. Do all of this in **one region**, for example Mumbai (`ap-south-1`).
 

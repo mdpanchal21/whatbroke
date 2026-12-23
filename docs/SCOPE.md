@@ -19,7 +19,7 @@ more than we do. We aim to be the simple choice:
 - Set up in minutes
 - Later: explain what broke in plain language
 
-## Short term: week 1
+## Short term: first version
 
 A user connects AWS, then sees the last 200 lines and new lines of one log file in the browser.
 
@@ -31,9 +31,9 @@ A user connects AWS, then sees the last 200 lines and new lines of one log file 
 - [x] New lines appear by themselves, with pause and search
 - [ ] Security tests on a real AWS account, and a recorded demo
 
-## Medium term: ideas for after week 1
+## Medium term: ideas for after the first version
 
-The order may change after real users try week 1.
+The order may change after real users try the first version.
 
 1. **Failures:** group repeated errors into one problem, with a count and start time
 2. **Alerts:** Slack and email, sent straight away and never delayed by AI
@@ -63,7 +63,7 @@ The long-term goal is one screen that answers: **what broke, why, and what did i
 SSM commands on EC2 should have no extra charge, and we don't use CloudWatch. Normal AWS data transfer still applies.
 Any later feature that adds AWS charges must be optional and must say so before it is turned on.
 
-## How we know week 1 worked
+## How we know the first version worked
 
 - New log lines appear within about 5 seconds.
 - AWS refuses another command, another file or an untagged server.

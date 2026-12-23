@@ -143,7 +143,12 @@ describe('log page', () => {
   })
 
   it('keeps only the latest 5,000 lines', async () => {
-    await open(lines(Array.from({ length: 4999 }, (_, i) => `${i}`), true))
+    await open(
+      lines(
+        Array.from({ length: 4999 }, (_, i) => `${i}`),
+        true,
+      ),
+    )
     next(lines(['a', 'b', 'c']))
     await pass(3000)
     expect(logText()).toHaveLength(5000)

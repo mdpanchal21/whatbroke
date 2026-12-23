@@ -1,5 +1,5 @@
 import { DescribeInstanceInformationCommand, ListCommandsCommand, SendCommandCommand, type SSMClient } from '@aws-sdk/client-ssm'
-import type { ConnectionDetails } from './connection-code.js'
+import type { ConnectionDetails } from '../connections/connection-code.js'
 import type { LogChunk } from './log-output.js'
 
 type Client = Pick<SSMClient, 'send'>
@@ -49,7 +49,11 @@ export async function checkAws(input: CheckInput): Promise<CheckResult[]> {
   }
   await mustBeRefused('Cannot run any other command', DENIED, () =>
     client.send(
-      new SendCommandCommand({ DocumentName: 'AWS-RunShellScript', InstanceIds: [taggedServer], Parameters: { commands: ['true'] } }),
+      new SendCommandCommand({
+        DocumentName: 'AWS-RunShellScript',
+        InstanceIds: [taggedServer],
+        Parameters: { commands: ['true'] },
+      }),
     ),
   )
   await mustBeRefused('Cannot put shell code in the input', BAD_INPUT, () => client.send(readCommand(taggedServer, "0'; true #")))

@@ -6,7 +6,7 @@ When an app on EC2 fails, someone usually has to SSH into the server and run `ta
 key must wait, and sharing the key gives them the whole server. WhatBroke is being built to show that log file in the
 browser instead, using AWS access that can read one file and nothing else on the server.
 
-> **Status: in development (day 6 of 7).** Accounts, the "Connect AWS" page, the server list, live log lines and a demo
+> **Status: in development.** Accounts, the "Connect AWS" page, the server list, live log lines and a demo
 > are built. Testing on a real AWS account comes next. It has not been tested on a real AWS account yet.
 
 ## Features
@@ -15,6 +15,7 @@ browser instead, using AWS access that can read one file and nothing else on the
 |---|---|
 | Signup, login and logout | Done |
 | Connect an AWS account with a limited role | Built, tested with simulated AWS replies |
+| Setup guide as a PDF, with your values filled in | Done |
 | List servers, online or offline | Built, tested with simulated AWS replies |
 | Demo mode, no AWS account needed | Done |
 | Last 200 log lines in the browser | Built, tested with simulated AWS replies |
@@ -58,8 +59,9 @@ AWS doesn't allow every permission to be narrowed. The remaining limits are list
 |---|---|
 | Web | Next.js, React, TypeScript |
 | API | Node.js, Express, TypeScript, Zod |
-| Database | PostgreSQL |
+| Database | PostgreSQL, Drizzle ORM |
 | AWS | Systems Manager, IAM, CloudFormation |
+| Code quality | ESLint, Prettier |
 | Tests | Vitest, Testing Library, Supertest, Node test runner, cfn-lint |
 | Local setup | Docker Compose |
 

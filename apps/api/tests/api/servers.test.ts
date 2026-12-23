@@ -2,16 +2,16 @@ import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
 import { UserError } from '../../src/errors.js'
-import type { Gateway } from '../../src/gateway.js'
-import { FIRST_READ } from '../../src/log-output.js'
+import type { Gateway } from '../../src/aws/gateway.js'
+import { FIRST_READ } from '../../src/aws/log-output.js'
 import { chunk, connect, fakeServer, login, options, sameUser, ROLE_ARN } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
-const { pool, close } = await createTestDatabase()
+const { db, close } = await createTestDatabase()
 afterAll(close)
 
 const readLog = vi.fn<Gateway['readLog']>()
-const app = createApp(pool, {
+const app = createApp(db, {
   ...options,
   aws: {
     listServers: async () => [fakeServer(1)],
@@ -34,13 +34,16 @@ describe('server log', () => {
     expect(res.status).toBe(200)
     expect(res.body).toMatchObject({ reset: true, next: 1, entries: [{ seq: 0, text: 'hello' }] })
     expect(res.headers['cache-control']).toBe('no-store')
-    expect(readLog).toHaveBeenCalledWith({
-      region: 'ap-south-1',
-      roleArn: ROLE_ARN,
-      externalId,
-      instanceId: fakeServer(1).instanceId,
-      documentName: 'stack-ReadLog-XY',
-    }, FIRST_READ)
+    expect(readLog).toHaveBeenCalledWith(
+      {
+        region: 'ap-south-1',
+        roleArn: ROLE_ARN,
+        externalId,
+        instanceId: fakeServer(1).instanceId,
+        documentName: 'stack-ReadLog-XY',
+      },
+      FIRST_READ,
+    )
   })
 
   it('continues from a position, shares one read between tabs, and refuses a bad position', async () => {
@@ -52,7 +55,11 @@ describe('server log', () => {
     expect(next.body).toMatchObject({ reset: false, entries: [] })
     expect(readLog).toHaveBeenCalledTimes(1)
 
-    for (const query of [{ stream: "'; id", after: 1 }, { stream: a.body.stream, after: -1 }, { stream: a.body.stream, after: 'x' }]) {
+    for (const query of [
+      { stream: "'; id", after: 1 },
+      { stream: a.body.stream, after: -1 },
+      { stream: a.body.stream, after: 'x' },
+    ]) {
       expect((await agent.get(`/servers/${serverId}/log`).query(query)).status).toBe(400)
     }
   })
@@ -85,7 +92,7 @@ describe('server log', () => {
 
   it('reads the demo through the demo gateway, never through AWS', async () => {
     const demo = { listServers: async () => [fakeServer(0)], readLog: async () => chunk(['from the demo']) }
-    const agent = await login(createApp(pool, { ...options, aws: { ...options.aws, readLog }, demo }))
+    const agent = await login(createApp(db, { ...options, aws: { ...options.aws, readLog }, demo }))
     const { servers } = (await agent.post('/connections/demo')).body.connection
     expect((await agent.get(`/servers/${servers[0].id}/log`)).body.entries).toMatchObject([{ text: 'from the demo' }])
     expect(readLog).not.toHaveBeenCalled()

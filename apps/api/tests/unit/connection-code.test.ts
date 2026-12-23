@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseConnectionCode } from '../../src/connection-code.js'
+import { parseConnectionCode } from '../../src/connections/connection-code.js'
 import { CODE, ROLE_ARN } from '../helpers/app.js'
 
 describe('connection code', () => {

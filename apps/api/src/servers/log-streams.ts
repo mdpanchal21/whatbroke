@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { UserError } from './errors.js'
-import { FIRST_READ, type Cursor, type LogChunk } from './log-output.js'
+import { UserError } from '../errors.js'
+import { FIRST_READ, type Cursor, type LogChunk } from '../aws/log-output.js'
 
 /** `notice` marks a message from us, such as skipped lines, shown at the right place in the log. */
 export type Entry = { seq: number; text: string; notice?: true }
@@ -47,8 +47,16 @@ export class LogStreams {
     let stream = this.streams.get(key)
     if (!stream) {
       stream = {
-        id: randomUUID(), entries: [], size: 0, next: 0, cursor: FIRST_READ,
-        usedAt: 0, readAt: -Infinity, waitMs: READ_EVERY_MS, error: null, reading: null,
+        id: randomUUID(),
+        entries: [],
+        size: 0,
+        next: 0,
+        cursor: FIRST_READ,
+        usedAt: 0,
+        readAt: -Infinity,
+        waitMs: READ_EVERY_MS,
+        error: null,
+        reading: null,
       }
       this.streams.set(key, stream)
     }

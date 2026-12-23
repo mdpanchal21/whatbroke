@@ -8,17 +8,17 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-    ports: ["127.0.0.1:5544:5432"]
-    volumes: ["db-data:/var/lib/postgresql/data"]
+    ports: ['127.0.0.1:5544:5432']
+    volumes: ['db-data:/var/lib/postgresql/data']
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 3s
       timeout: 3s
       retries: 20
 
   api:
     image: node:24-alpine
-    user: "${HOST_UID}:${HOST_GID}"
+    user: '${HOST_UID}:${HOST_GID}'
     working_dir: /app
     command: npm run dev -w apps/api
     environment:
@@ -32,33 +32,33 @@ services:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
-    ports: ["127.0.0.1:4100:4100"]
-    volumes: [".:/app"]
+    ports: ['127.0.0.1:4100:4100']
+    volumes: ['.:/app']
     depends_on:
       db: { condition: service_healthy }
 
   web:
     image: node:24-alpine
-    user: "${HOST_UID}:${HOST_GID}"
+    user: '${HOST_UID}:${HOST_GID}'
     working_dir: /app
     command: npm run dev -w apps/web
     environment:
       HOME: /tmp
       NEXT_TELEMETRY_DISABLED: 1
       API_INTERNAL_URL: http://api:4100
-    ports: ["127.0.0.1:3100:3100"]
-    volumes: [".:/app"]
+    ports: ['127.0.0.1:3100:3100']
+    volumes: ['.:/app']
     depends_on: [api]
 
   # Sample app for demo mode. Runs when COMPOSE_PROFILES=demo is set in .env.
   demo:
     profiles: [demo]
     image: node:24-alpine
-    user: "${HOST_UID}:${HOST_GID}"
+    user: '${HOST_UID}:${HOST_GID}'
     command: node /demo/server.js
     environment: { HOST: 0.0.0.0, LOG_FILE: /logs/app.log }
-    ports: ["127.0.0.1:8100:8000"]
-    volumes: ["./demo/node-app:/demo:ro", "./demo/logs:/logs"]
+    ports: ['127.0.0.1:8100:8000']
+    volumes: ['./demo/node-app:/demo:ro', './demo/logs:/logs']
     restart: unless-stopped
 
 volumes:

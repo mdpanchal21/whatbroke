@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs'
 // Also used as the CloudFormation AllowedPattern, so keep it valid for JS and Java.
 export const LOG_PATH_PATTERN = '^(/[.]?[A-Za-z0-9_][A-Za-z0-9._-]*)+$'
 
-export const scriptLines = readFileSync(new URL('read-log.sh', import.meta.url), 'utf8').trimEnd().split('\n')
+export const scriptLines = readFileSync(new URL('read-log.sh', import.meta.url), 'utf8')
+  .trimEnd()
+  .split('\n')
 
 const number = (description) => ({
   type: 'String',

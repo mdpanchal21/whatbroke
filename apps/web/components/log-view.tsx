@@ -68,9 +68,7 @@ export function LogView({ serverId }: { serverId: string }) {
         </div>
       )}
       {entries && (
-        <p className="muted">
-          {query ? `${shown.length} of ${entries.length} lines match` : `${entries.length} lines loaded`}
-        </p>
+        <p className="muted">{query ? `${shown.length} of ${entries.length} lines match` : `${entries.length} lines loaded`}</p>
       )}
       {entries?.length === 0 && <p className="notice">The log file is empty. New lines will appear here.</p>}
       {shown.length > 0 && (

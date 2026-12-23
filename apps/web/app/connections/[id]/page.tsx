@@ -26,8 +26,8 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
   if (!principalArn) {
     return (
       <p className="notice">
-        WhatBroke has no AWS identity yet, so real accounts can&apos;t be connected. Set{' '}
-        <code>WHATBROKE_PRINCIPAL_ARN</code> in the <code>.env</code> file, then restart the app.
+        WhatBroke has no AWS identity yet, so real accounts can&apos;t be connected. Set <code>WHATBROKE_PRINCIPAL_ARN</code> in
+        the <code>.env</code> file, then restart the app.
       </p>
     )
   }
@@ -43,7 +43,19 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
       <li>
         <h2>Create the read-only access</h2>
         <p>
-          <a href="/api/connect-template.json">Download the template</a>, then{' '}
+          Download both files. The <strong>setup guide</strong> explains every step and has your values filled in. The{' '}
+          <strong>AWS template</strong> is the file you upload to AWS.
+        </p>
+        <div className="row">
+          <a className="button primary" href={`/api/connections/${c.id}/setup-guide.pdf`}>
+            Download setup guide (PDF)
+          </a>
+          <a className="button" href="/api/connect-template.json">
+            Download AWS template (JSON)
+          </a>
+        </div>
+        <p>
+          Then{' '}
           <a
             href={`https://${c.region}.console.aws.amazon.com/cloudformation/home?region=${c.region}#/stacks/create`}
             target="_blank"
@@ -51,7 +63,7 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
           >
             open CloudFormation
           </a>{' '}
-          and upload it. Enter the full path of your log file and these two values:
+          and upload the template. Enter the full path of your log file and these two values:
         </p>
         <CopyValue label="ExternalId" value={c.externalId} />
         <CopyValue label="WhatBrokePrincipalArn" value={principalArn} />
@@ -59,8 +71,7 @@ function Setup({ connection: c, principalArn }: { connection: Connection; princi
       <li>
         <h2>Paste the connection code</h2>
         <p>
-          When the stack says CREATE_COMPLETE, open its Outputs tab and copy <code>ConnectionCode</code>. It contains no
-          secret.
+          When the stack says CREATE_COMPLETE, open its Outputs tab and copy <code>ConnectionCode</code>. It contains no secret.
         </p>
         <CodeForm id={c.id} />
       </li>
@@ -76,8 +87,8 @@ function Servers({ connection: c }: { connection: Connection }) {
       </p>
       {c.servers.length === 0 ? (
         <p className="notice">
-          Connected, but no servers were found. Add the tag <code>WhatBroke</code> = <code>true</code> to a server in{' '}
-          {c.region}, wait a few minutes, then check again.
+          Connected, but no servers were found. Add the tag <code>WhatBroke</code> = <code>true</code> to a server in {c.region},
+          wait a few minutes, then check again.
         </p>
       ) : (
         <ul className="list">

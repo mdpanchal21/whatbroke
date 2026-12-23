@@ -1,0 +1,15 @@
+# Written by tools
+package-lock.json
+apps/api/drizzle/
+aws/connect-template.json
+.next/
+next-env.d.ts
+coverage/
+generated/
+
+# Not part of the repository
+demo/python-app/
+demo/logs/
+
+# Wrapped by hand
+*.md

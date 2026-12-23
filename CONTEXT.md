@@ -1,6 +1,6 @@
 # Project context
 
-Start here. This file explains the project to a new developer or AI agent. Last updated: 2026-12-23, after the first part of day 7.
+Start here. This file explains the project to a new developer or AI agent.
 
 | File | What it answers |
 |---|---|
@@ -54,6 +54,7 @@ Don't reopen these without a new reason.
 | The external ID always comes from our database | Otherwise a user could paste another customer's role and read their logs. |
 | Live updates ask again every few seconds | Simpler than an open connection, and SSM commands can't stream anyway |
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
+| Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
 
 ## Where things are
@@ -65,20 +66,23 @@ Don't reopen these without a new reason.
 | `aws/build-template.mjs` | Builds `aws/connect-template.json`, the CloudFormation template |
 | `aws/test-read-log.sh`, `aws/template.test.mjs` | Tests for the above |
 | `apps/api/src/app.ts` | Express app and routes |
-| `apps/api/src/auth.ts`, `password.ts` | Signup, login, sessions, password hashing |
-| `apps/api/src/connections.ts`, `connection-code.ts` | AWS connections and servers |
-| `apps/api/src/servers.ts` | One server and its log |
-| `apps/api/src/gateway.ts` | Talks to AWS, plus the demo version |
-| `apps/api/src/log-streams.ts` | Shares one read of each server between all open tabs |
-| `apps/api/src/log-output.ts` | Reads the output of the log command |
-| `apps/api/migrations/` | Database changes, run in name order |
+| `apps/api/src/auth/` | Signup, login, sessions, password hashing |
+| `apps/api/src/connections/routes.ts`, `connection-code.ts` | AWS connections and servers |
+| `apps/api/src/connections/setup-guide.ts` | The setup guide PDF |
+| `apps/api/src/servers/routes.ts` | One server and its log |
+| `apps/api/src/aws/gateway.ts` | Talks to AWS, plus the demo version |
+| `apps/api/src/servers/log-streams.ts` | Shares one read of each server between all open tabs |
+| `apps/api/src/aws/log-output.ts` | Reads the output of the log command |
+| `apps/api/src/database/schema.ts` | Every table and its rules, written with Drizzle ORM |
+| `apps/api/src/database/database.ts` | Connects Drizzle and applies migrations |
+| `apps/api/drizzle/` | Migrations that Drizzle generates from `schema.ts`. Never edit them by hand. |
 | `apps/web/app/` | Next.js pages |
 | `apps/web/components/log-view.tsx`, `lib/use-live-log.ts` | The live log page |
 | `apps/web/components/`, `lib/` | Forms and buttons; helpers for calling the API |
-| `apps/api/src/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
+| `apps/api/src/aws/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
 
-**Database:** `users`, `sessions`, `aws_connections`, `servers`, and `schema_migrations`.
+**Database:** `users`, `sessions`, `aws_connections`, `servers`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
 
 **API:** the browser reaches it through the web app at `/api/...`.
 
@@ -89,6 +93,7 @@ Don't reopen these without a new reason.
 | `GET /connections`, `POST /connections` | List, create |
 | `POST /connections/demo` | Open the demo |
 | `GET /connections/:id`, `DELETE /connections/:id` | View, remove |
+| `GET /connections/:id/setup-guide.pdf` | Setup steps with this connection's values filled in |
 | `POST /connections/:id/connect` | Check a connection code and save the servers |
 | `POST /connections/:id/refresh` | Ask AWS for the servers again |
 | `GET /servers/:id` | One server |
@@ -125,9 +130,17 @@ we were too far behind. `rotated=1` means the file was replaced or emptied.
 - **Every route needs tests.** Add it to the list in `apps/api/tests/api/app.test.ts`. Where tests go is in
   [docs/SETUP.md](docs/SETUP.md#tests).
 - After changing `aws/read-log.sh` or `aws/document.mjs`, rebuild the template. A test fails if you forget.
-- Don't edit a migration that has already run. Add a new numbered file, then restart the API.
+- **Use Drizzle for the database**, not hand-written SQL files or queries. To change a table, edit `schema.ts`, run
+  `npm run migration:generate -w apps/api`, read the generated file, then restart the API. A test fails if you forget.
+- Log errors with `logError`. Drizzle's own message contains the values of the failed query.
 - Demo data must always be labelled as a demo.
+- API code is grouped by feature: `auth`, `connections`, `servers`, `aws` and `database`. Each `routes.ts` holds that
+  feature's routes. Only files used everywhere sit directly in `src`.
 - `UserError` messages are shown to users. Other errors are logged and hidden.
 - Read `apps/web/AGENTS.md` before web changes. This Next.js version differs from older ones.
+- Run `npm run lint` and `npm run format` before a commit. ESLint uses its own TypeScript 6 from the project root,
+  because its TypeScript support doesn't work with version 7 yet. The apps build with version 7.
+- Security headers are set in `apps/api/src/app.ts` (Helmet) and `apps/web/next.config.ts`. A script, image or font from
+  another site is blocked until it is allowed there.
 - Write user-facing text in short, plain English.
 - Keep [docs/DONE.md](docs/DONE.md) honest: say what was tested, how, and what wasn't.

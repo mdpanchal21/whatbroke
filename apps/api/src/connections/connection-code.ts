@@ -1,4 +1,4 @@
-import { UserError } from './errors.js'
+import { UserError } from '../errors.js'
 
 export type ConnectionDetails = { region: string; roleArn: string; documentName: string; logPath: string }
 
@@ -16,7 +16,10 @@ export function parseConnectionCode(input: string): ConnectionDetails {
     /^\/[\w./-]{1,499}$/.test(logPath) &&
     rest.length === 0
   if (!valid) {
-    throw new UserError(400, 'That connection code is not valid. Copy the whole ConnectionCode value from the stack\'s Outputs tab.')
+    throw new UserError(
+      400,
+      "That connection code is not valid. Copy the whole ConnectionCode value from the stack's Outputs tab.",
+    )
   }
   return { region, roleArn, documentName, logPath }
 }

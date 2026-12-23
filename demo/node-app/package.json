@@ -1,1 +1,5 @@
-{ "name": "whatbroke-demo", "private": true, "type": "module" }
+{
+  "name": "whatbroke-demo",
+  "private": true,
+  "type": "module"
+}

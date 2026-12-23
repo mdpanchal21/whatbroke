@@ -1,4 +1,4 @@
-import { UserError } from './errors.js'
+import { UserError } from '../errors.js'
 
 /** Where the last read stopped. Kept as text because inode numbers can be too big for a JS number. */
 export type Cursor = { inode: string; offset: string }
@@ -12,9 +12,11 @@ const PROBLEMS: Record<string, string> = {
   symlink: 'The log path goes through a symlink. For safety we only read the real file, so connect again using its real path.',
 }
 
+/* eslint-disable no-control-regex -- finding control characters is the point here */
 // Terminal colour codes and other control characters. Tabs are kept.
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]/g
 const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/g
+/* eslint-enable no-control-regex */
 const HEADER = /^WHATBROKE\/1 status=ok inode=(\d+) start=\d+ next=(\d+) skipped=(\d+) rotated=([01])$/
 
 /** Reads the output of aws/read-log.sh: one header line, then the log lines. */

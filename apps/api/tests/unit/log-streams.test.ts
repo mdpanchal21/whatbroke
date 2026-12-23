@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserError } from '../../src/errors.js'
-import type { Cursor, LogChunk } from '../../src/log-output.js'
-import { LogStreams, type Update } from '../../src/log-streams.js'
+import type { Cursor, LogChunk } from '../../src/aws/log-output.js'
+import { LogStreams, type Update } from '../../src/servers/log-streams.js'
 import { chunk } from '../helpers/app.js'
 
 let time = 0
@@ -54,7 +54,13 @@ describe('live log stream', () => {
 
   it('slows down when AWS says there are too many requests', async () => {
     read.mockRejectedValue(new UserError(429, 'Too many'))
-    for (const [wait, reads] of [[0, 1], [9000, 1], [1000, 2], [19_000, 2], [1000, 3]] as const) {
+    for (const [wait, reads] of [
+      [0, 1],
+      [9000, 1],
+      [1000, 2],
+      [19_000, 2],
+      [1000, 3],
+    ] as const) {
       time += wait
       await expect(poll()).rejects.toThrow('Too many')
       expect(read).toHaveBeenCalledTimes(reads)

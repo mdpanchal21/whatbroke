@@ -1,19 +1,18 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.js'
 import { UserError } from '../../src/errors.js'
-import type { FoundServer, Target } from '../../src/gateway.js'
+import type { FoundServer, Target } from '../../src/aws/gateway.js'
 import { CODE, createConnection, fakeServer, login, options, sameUser } from '../helpers/app.js'
 import { createTestDatabase } from '../helpers/database.js'
 
-const { pool, close } = await createTestDatabase()
+const { db, close } = await createTestDatabase()
 afterAll(close)
 
 const listServers = vi.fn<(t: Target) => Promise<FoundServer[]>>()
-const app = createApp(pool, { ...options, aws: { ...options.aws, listServers } })
+const app = createApp(db, { ...options, aws: { ...options.aws, listServers } })
 beforeEach(() => void listServers.mockReset().mockResolvedValue([fakeServer(1), fakeServer(2, false)]))
 
 describe('AWS connections', () => {
-
   it('connects with a code and lists the servers', async () => {
     const agent = await login(app)
     const connection = await createConnection(agent)
@@ -115,7 +114,7 @@ describe('AWS connections', () => {
   it('offers the demo only when it is switched on', async () => {
     expect((await (await login(app)).post('/connections/demo')).status).toBe(404)
 
-    const demoApp = createApp(pool, { ...options, demo: { ...options.aws, listServers: async () => [fakeServer(0)] } })
+    const demoApp = createApp(db, { ...options, demo: { ...options.aws, listServers: async () => [fakeServer(0)] } })
     const agent = await login(demoApp)
     await agent.post('/connections/demo')
     await agent.post('/connections/demo')
@@ -167,7 +166,7 @@ describe('AWS connections', () => {
   it('refreshes the demo, never gives it an AWS code, and stops when demo mode is switched off', async () => {
     let online = true
     const demo = { ...options.aws, listServers: async () => [fakeServer(0, online)] }
-    const agent = await login(createApp(pool, { ...options, demo }))
+    const agent = await login(createApp(db, { ...options, demo }))
     const { id } = (await agent.post('/connections/demo')).body.connection
     online = false
     expect((await agent.post(`/connections/${id}/refresh`)).body.connection.servers).toMatchObject([{ online: false }])

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import type { DescribeInstanceInformationResult } from '@aws-sdk/client-ssm'
 import { describe, expect, it, vi } from 'vitest'
 import type { SSMClient } from '@aws-sdk/client-ssm'
-import { awsGateway, demoGateway } from '../../src/gateway.js'
-import { FIRST_READ } from '../../src/log-output.js'
+import { awsGateway, demoGateway } from '../../src/aws/gateway.js'
+import { FIRST_READ } from '../../src/aws/log-output.js'
 
 const target = { region: 'ap-south-1', roleArn: 'arn:aws:iam::123456789012:role/x', externalId: 'e' }
 const client = (send: unknown) => () => ({ send }) as Pick<SSMClient, 'send'>
@@ -14,8 +14,16 @@ const named = (name: string) => Object.assign(new Error('raw aws text'), { name 
 describe('AWS gateway', () => {
   it('asks only for tagged servers, reads every page, and skips non-EC2 machines', async () => {
     const pages: DescribeInstanceInformationResult[] = [
-      { InstanceInformationList: [{ InstanceId: 'i-0123456789abcdef0', ComputerName: 'web', PingStatus: 'Online' }], NextToken: 'more' },
-      { InstanceInformationList: [{ InstanceId: 'mi-0123456789abcdef0' }, { InstanceId: 'i-0123456789abcdef1', PingStatus: 'ConnectionLost' }] },
+      {
+        InstanceInformationList: [{ InstanceId: 'i-0123456789abcdef0', ComputerName: 'web', PingStatus: 'Online' }],
+        NextToken: 'more',
+      },
+      {
+        InstanceInformationList: [
+          { InstanceId: 'mi-0123456789abcdef0' },
+          { InstanceId: 'i-0123456789abcdef1', PingStatus: 'ConnectionLost' },
+        ],
+      },
     ]
     const send = vi.fn(async (_command: { input: object }) => pages[send.mock.calls.length - 1]!)
     const servers = await awsGateway(client(send)).listServers(target)
@@ -51,7 +59,10 @@ describe('reading a log through AWS', () => {
   }
   const success = (StandardOutputContent: string) => ({ Status: 'Success', StandardOutputContent })
   const refused = (name: string) =>
-    awsGateway(client(async () => Promise.reject(named(name))), { pollMs: 1, waitMs: 50 }).readLog(logTarget, FIRST_READ)
+    awsGateway(
+      client(async () => Promise.reject(named(name))),
+      { pollMs: 1, waitMs: 50 },
+    ).readLog(logTarget, FIRST_READ)
 
   it('runs only our command on one server, and waits until AWS has the result', async () => {
     const { send, result } = read(
@@ -72,10 +83,12 @@ describe('reading a log through AWS', () => {
 
   it('reuses its AWS login, but asks for a new one after being refused', async () => {
     let refuse = false
-    const makeClient = vi.fn(client(async () => {
-      if (refuse) throw named('ExpiredTokenException')
-      return { InstanceInformationList: [] }
-    }))
+    const makeClient = vi.fn(
+      client(async () => {
+        if (refuse) throw named('ExpiredTokenException')
+        return { InstanceInformationList: [] }
+      }),
+    )
     const gateway = awsGateway(makeClient)
     await gateway.listServers(target)
     await gateway.listServers(target)
