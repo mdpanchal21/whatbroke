@@ -9,4 +9,14 @@ export const connectBody = z.object({
   code: z.string('Paste the connection code').max(2000, 'That connection code is too long'),
 })
 
+/** Turning saving off must say what happens to the lines saved so far. */
+export const saveLogsBody = z.discriminatedUnion(
+  'enabled',
+  [
+    z.object({ enabled: z.literal(true) }),
+    z.object({ enabled: z.literal(false), keep: z.boolean('Choose whether to keep the saved logs') }),
+  ],
+  'Choose on or off',
+)
+
 export type NewConnection = z.infer<typeof createConnectionBody>

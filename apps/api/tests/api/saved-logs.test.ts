@@ -1,0 +1,197 @@
+import { asc, eq, sql } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from '../../src/app.js'
+import type { Gateway } from '../../src/aws/gateway.js'
+import { FIRST_READ, type Cursor, type LogChunk } from '../../src/aws/log-output.js'
+import { awsConnections, savedLogLines, savedLogPositions } from '../../src/database/schema.js'
+import { createSavedLogsService, deleteExpired, type Source } from '../../src/modules/saved-logs/saved-logs.service.js'
+import { UserError } from '../../src/shared/errors.js'
+import { chunk, CODE, connect, fakeServer, login, options } from '../helpers/app.js'
+import { createTestDatabase } from '../helpers/database.js'
+
+const { db, close } = await createTestDatabase()
+afterAll(close)
+
+const readLog = vi.fn<Gateway['readLog']>()
+const app = createApp(db, { ...options, aws: { listServers: async () => [fakeServer(1)], readLog } })
+beforeEach(() => void readLog.mockReset().mockResolvedValue(chunk(['old line'])))
+
+const saved = async (connectionId: string) =>
+  (await db.select().from(savedLogLines).where(eq(savedLogLines.connectionId, connectionId)).orderBy(asc(savedLogLines.id))).map(
+    (l) => l.text,
+  )
+const at = (offset: number): Cursor => ({ inode: '7', offset: String(offset) })
+
+/** A connected server with saving on, and a clock we control. */
+async function setup(limits: { maxBytes?: number; trimEvery?: number } = {}) {
+  const agent = await login(app)
+  const { id, serverId } = await connect(agent)
+  const { userId } = (await db.query.awsConnections.findFirst({ where: eq(awsConnections.id, id) }))!
+  const clock = { time: 0 }
+  const service = createSavedLogsService(db, { now: () => clock.time, ...limits })
+  await service.setSaving({ id, userId }, { enabled: true })
+  const source: Source = { userId, connectionId: id, instanceId: fakeServer(1).instanceId }
+  const read = vi.fn<(cursor: Cursor) => Promise<LogChunk>>()
+  const save = async (lines: string[], offset: number, extra: Partial<LogChunk> = {}) => {
+    clock.time += 60_000
+    read.mockResolvedValueOnce(chunk(lines, { cursor: at(offset), ...extra }))
+    await service.save(source, read)
+  }
+  return { agent, id, serverId, userId, clock, service, source, read, save }
+}
+
+describe('PUT /connections/:id/save-logs', () => {
+  it('is off for a new connection, and then nothing is stored', async () => {
+    const agent = await login(app)
+    const { id, serverId } = await connect(agent)
+    expect((await agent.get(`/connections/${id}`)).body).toMatchObject({ connection: { saveLogs: false }, savedLines: 0 })
+    await agent.get(`/servers/${serverId}/log`)
+    expect(readLog).toHaveBeenCalledTimes(1)
+    expect(await db.$count(savedLogPositions, eq(savedLogPositions.connectionId, id))).toBe(0)
+  })
+
+  it('saves only new lines once it is on, while someone watches the log', async () => {
+    const agent = await login(app)
+    const { id, serverId } = await connect(agent)
+    expect((await agent.put(`/connections/${id}/save-logs`).send({ enabled: true })).status).toBe(204)
+    expect((await agent.get(`/connections/${id}`)).body.connection.saveLogs).toBe(true)
+    await agent.get(`/servers/${serverId}/log`)
+    await vi.waitFor(async () => expect(await db.$count(savedLogPositions, eq(savedLogPositions.connectionId, id))).toBe(1))
+    expect(await saved(id)).toEqual([])
+  })
+
+  it.each([
+    [true, ['new']],
+    [false, []],
+  ])('turning off with keep: %s leaves %j', async (keep, left) => {
+    const { agent, id, save } = await setup()
+    await save(['old'], 1)
+    await save(['new'], 2)
+    expect((await agent.get(`/connections/${id}`)).body.savedLines).toBe(1)
+    expect((await agent.put(`/connections/${id}/save-logs`).send({ enabled: false, keep })).status).toBe(204)
+    expect((await agent.get(`/connections/${id}`)).body.connection.saveLogs).toBe(false)
+    expect(await saved(id)).toEqual(left)
+
+    await save(['too late'], 3)
+    expect(await saved(id)).toEqual(left)
+  })
+
+  it('refuses to turn off without an answer about the saved logs', async () => {
+    const { agent, id, save } = await setup()
+    await save([], 1)
+    await save(['new'], 2)
+    for (const body of [{ enabled: false }, { enabled: false, keep: 'no' }, { enabled: 'yes' }, {}]) {
+      expect((await agent.put(`/connections/${id}/save-logs`).send(body)).status).toBe(400)
+    }
+    expect(await saved(id)).toEqual(['new'])
+  })
+
+  it("can't change or count another user's saved logs", async () => {
+    const { id, save } = await setup()
+    await save([], 1)
+    await save(['private'], 2)
+    const bob = await login(app)
+    expect((await bob.put(`/connections/${id}/save-logs`).send({ enabled: false, keep: false })).status).toBe(404)
+    expect((await bob.get(`/connections/${id}`)).status).toBe(404)
+    expect(await saved(id)).toEqual(['private'])
+  })
+
+  it('deletes saved logs with their connection', async () => {
+    const { agent, id, save } = await setup()
+    await save([], 1)
+    await save(['new'], 2)
+    expect((await agent.delete(`/connections/${id}`)).status).toBe(204)
+    expect(await saved(id)).toEqual([])
+  })
+})
+
+describe('saving', () => {
+  it('continues from the last position, hides secrets, and notes gaps', async () => {
+    const { id, read, save } = await setup()
+    await save(['old'], 10)
+    await save(['password=hunter2'], 20)
+    await save(['after'], 30, { skippedBytes: 2048, rotated: true })
+    expect(read.mock.calls).toEqual([[FIRST_READ], [at(10)], [at(20)]])
+    expect(await saved(id)).toEqual([
+      'password=[hidden]',
+      'The log file was replaced or emptied',
+      expect.stringContaining('2 KB skipped'),
+      'after',
+    ])
+  })
+
+  it('saves a line once, even when two processes read it at the same time', async () => {
+    const { id, source, save } = await setup()
+    await save([], 10)
+    const read = async () => chunk(['once'], { cursor: at(20) })
+    await Promise.all([1, 2].map(() => createSavedLogsService(db).save(source, read)))
+    expect(await saved(id)).toEqual(['once'])
+  })
+
+  it('does not store a read that finishes after saving was turned off', async () => {
+    const { id, userId, clock, service, source, save } = await setup()
+    await save([], 10)
+    clock.time += 60_000
+    let finish!: (c: LogChunk) => void
+    const saving = service.save(source, () => new Promise((resolve) => (finish = resolve)))
+    await vi.waitFor(() => expect(finish).toBeTruthy())
+    await service.setSaving({ id, userId }, { enabled: false, keep: false })
+    finish(chunk(['late'], { cursor: at(20) }))
+    await saving
+    expect(await saved(id)).toEqual([])
+  })
+
+  it('does not copy lines written while it was off, or an old part of a new log path', async () => {
+    const { agent, id, userId, service, read, save } = await setup()
+    await save([], 10)
+    await service.setSaving({ id, userId }, { enabled: false, keep: true })
+    await service.setSaving({ id, userId }, { enabled: true })
+    await save(['written while off'], 20)
+    expect(read.mock.lastCall).toEqual([FIRST_READ])
+
+    await agent.post(`/connections/${id}/connect`).send({ code: CODE })
+    await save(['old part'], 30)
+    expect(read.mock.lastCall).toEqual([FIRST_READ])
+    expect(await saved(id)).toEqual([])
+  })
+
+  it('waits between reads: longer for a quiet log, and longest when AWS says slow down', async () => {
+    const { clock, service, source } = await setup()
+    const read = vi.fn<(cursor: Cursor) => Promise<LogChunk>>().mockResolvedValue(chunk([], { cursor: at(1) }))
+    const readsAfter = async (ms: number) => {
+      clock.time += ms
+      await service.save(source, read).catch(() => {})
+      return read.mock.calls.length
+    }
+    expect(await readsAfter(0)).toBe(1)
+    expect(await readsAfter(9_000)).toBe(1)
+    read.mockResolvedValueOnce(chunk(['x'.repeat(6_000)], { cursor: at(2) }))
+    expect(await readsAfter(1_000)).toBe(2)
+    read.mockRejectedValueOnce(new UserError(429, 'Too many'))
+    expect(await readsAfter(2_500)).toBe(3)
+    expect(await readsAfter(59_000)).toBe(3)
+    expect(await readsAfter(1_000)).toBe(4)
+  })
+
+  it('deletes the oldest lines of a server above its size limit', async () => {
+    const { id, save } = await setup({ maxBytes: 10, trimEvery: 1 })
+    await save([], 1)
+    await save(['aaaa', 'bbbb', 'cccc'], 2) // 5 bytes each, with the line end
+    expect(await saved(id)).toEqual(['bbbb', 'cccc'])
+  })
+
+  it('deletes lines after 7 days', async () => {
+    const { id, save } = await setup()
+    await save([], 1)
+    await save(['old', 'recent'], 2)
+    const age = (text: string, days: number) =>
+      db
+        .update(savedLogLines)
+        .set({ savedAt: sql`now() - make_interval(days => ${days})` })
+        .where(eq(savedLogLines.text, text))
+    await age('old', 8)
+    await age('recent', 6)
+    await deleteExpired(db)
+    expect(await saved(id)).toEqual(['recent'])
+  })
+})

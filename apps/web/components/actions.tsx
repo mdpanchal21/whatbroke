@@ -152,7 +152,7 @@ export function ConnectionActions({ id, demo, canRefresh }: { id: string; demo: 
   const { busy, error, run } = useAction()
   const warning = demo
     ? 'Remove the demo?'
-    : 'Remove this connection? Also delete the stack in AWS CloudFormation to fully remove access.'
+    : 'Remove this connection and its saved logs? Also delete the stack in AWS CloudFormation to fully remove access.'
   return (
     <>
       <div className="row">

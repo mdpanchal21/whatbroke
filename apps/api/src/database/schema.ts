@@ -1,6 +1,19 @@
 // Every table in the database. After a change here, run: npm run migration:generate -w apps/api
 import { relations, sql } from 'drizzle-orm'
-import { boolean, check, customType, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
 const time = (name: string) => timestamp(name, { withTimezone: true })
@@ -56,6 +69,8 @@ export const awsConnections = pgTable(
       .notNull()
       .default('pending'),
     lastCheckedAt: time('last_checked_at'),
+    // Off unless the user turns it on: log lines can hold private data.
+    saveLogs: boolean('save_logs').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -94,6 +109,50 @@ export const servers = pgTable(
     // Both columns together, so a server can never point at another user's connection, even if app code has a bug.
     foreignKey({
       name: 'servers_connection_user_fk',
+      columns: [t.connectionId, t.userId],
+      foreignColumns: [awsConnections.id, awsConnections.userId],
+    }).onDelete('cascade'),
+  ],
+)
+
+// Log lines the user asked us to save, with secrets hidden. They belong to the connection, so they stay when a server is
+// deleted in AWS, and are gone when the connection is removed.
+export const savedLogLines = pgTable(
+  'saved_log_lines',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid('user_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    instanceId: text('instance_id').notNull(),
+    text: text('text').notNull(),
+    notice: boolean('notice').notNull().default(false), // a message from us, such as "lines skipped"
+    savedAt: time('saved_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('saved_log_lines_server_idx').on(t.connectionId, t.instanceId, t.id),
+    index('saved_log_lines_saved_at_idx').on(t.savedAt),
+    foreignKey({
+      name: 'saved_log_lines_connection_user_fk',
+      columns: [t.connectionId, t.userId],
+      foreignColumns: [awsConnections.id, awsConnections.userId],
+    }).onDelete('cascade'),
+  ],
+)
+
+// How far each log has been saved. Text, because inode numbers can be too big for a JS number.
+export const savedLogPositions = pgTable(
+  'saved_log_positions',
+  {
+    userId: uuid('user_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    instanceId: text('instance_id').notNull(),
+    inode: text('inode').notNull(),
+    offset: text('offset').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.connectionId, t.instanceId] }),
+    foreignKey({
+      name: 'saved_log_positions_connection_user_fk',
       columns: [t.connectionId, t.userId],
       foreignColumns: [awsConnections.id, awsConnections.userId],
     }).onDelete('cascade'),

@@ -1,9 +1,14 @@
 import { Router } from 'express'
 import { currentUser } from '../auth/auth.middleware.js'
+import type { SavedLogsService } from '../saved-logs/saved-logs.service.js'
 import type { ConnectionOptions, ConnectionsService } from './connections.service.js'
-import { connectBody, createConnectionBody } from './connections.validation.js'
+import { connectBody, createConnectionBody, saveLogsBody } from './connections.validation.js'
 
-export function connectionsRoutes(connections: ConnectionsService, { demo, principalArn }: ConnectionOptions) {
+export function connectionsRoutes(
+  connections: ConnectionsService,
+  savedLogs: SavedLogsService,
+  { demo, principalArn }: ConnectionOptions,
+) {
   const router = Router()
 
   router.get('/', async (_req, res) => {
@@ -21,7 +26,7 @@ export function connectionsRoutes(connections: ConnectionsService, { demo, princ
 
   router.get('/:id', async (req, res) => {
     const { id, userId } = await connections.find(currentUser(res).id, req.params.id)
-    res.json({ connection: await connections.view(userId, id), principalArn })
+    res.json({ connection: await connections.view(userId, id), savedLines: await savedLogs.count(id), principalArn })
   })
 
   router.get('/:id/setup-guide.pdf', async (req, res) => {
@@ -33,12 +38,20 @@ export function connectionsRoutes(connections: ConnectionsService, { demo, princ
   router.post('/:id/connect', async (req, res) => {
     const connection = await connections.find(currentUser(res).id, req.params.id)
     const { code } = connectBody.parse(req.body)
-    res.json({ connection: await connections.connect(connection, code) })
+    const connected = await connections.connect(connection, code)
+    await savedLogs.startFresh(connection.id)
+    res.json({ connection: connected })
   })
 
   router.post('/:id/refresh', async (req, res) => {
     const connection = await connections.find(currentUser(res).id, req.params.id)
     res.json({ connection: await connections.refresh(connection) })
+  })
+
+  router.put('/:id/save-logs', async (req, res) => {
+    const connection = await connections.find(currentUser(res).id, req.params.id)
+    await savedLogs.setSaving(connection, saveLogsBody.parse(req.body))
+    res.status(204).end()
   })
 
   router.delete('/:id', async (req, res) => {

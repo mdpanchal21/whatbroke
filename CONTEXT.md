@@ -55,6 +55,8 @@ Don't reopen these without a new reason.
 | The external ID always comes from our database | Otherwise a user could paste another customer's role and read their logs. |
 | Live updates ask again every few seconds | Simpler than an open connection, and SSM commands can't stream anyway |
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
+| Saving logs is off by default | Log lines can hold private data, so the user decides. Turning it off asks whether to keep the saved lines. |
+| Saved lines are deleted after 7 days, or above 20 MB per server | The database can't fill up, and old private data doesn't pile up |
 | Drizzle ORM | Typed queries that stay close to SQL, and it supports the database rules that keep users separate |
 | Email + password with sessions in PostgreSQL | Logging out really ends the session. Only hashes are stored. |
 
@@ -70,6 +72,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/modules/auth/` | Signup, login, sessions, password hashing |
 | `apps/api/src/modules/connections/` | AWS connections, connection code, setup guide PDF |
 | `apps/api/src/modules/servers/` | One server and its log. `log-streams.ts` shares one read of each server between all open tabs. |
+| `apps/api/src/modules/saved-logs/` | Saving log lines when the user turns it on, and hiding secrets in them |
 | `apps/api/src/aws/gateway.ts` | Talks to AWS, plus the demo version |
 | `apps/api/src/aws/log-output.ts` | Reads the output of the log command |
 | `apps/api/src/database/schema.ts` | Every table and its rules, written with Drizzle ORM |
@@ -82,7 +85,7 @@ Don't reopen these without a new reason.
 | `apps/api/src/aws/aws-check.ts`, `scripts/check-aws.ts` | Checks what AWS allows and refuses |
 | `demo/` | Sample app that writes logs, with "break it" and "crash it" buttons |
 
-**Database:** `users`, `sessions`, `aws_connections`, `servers`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
+**Database:** `users`, `sessions`, `aws_connections`, `servers`, `saved_log_lines`, `saved_log_positions`. Drizzle keeps its list of applied migrations in the `drizzle` schema.
 
 **API:** the browser reaches it through the web app at `/api/...`.
 
@@ -96,6 +99,7 @@ Don't reopen these without a new reason.
 | `GET /connections/:id/setup-guide.pdf` | Setup steps with this connection's values filled in |
 | `POST /connections/:id/connect` | Check a connection code and save the servers |
 | `POST /connections/:id/refresh` | Ask AWS for the servers again |
+| `PUT /connections/:id/save-logs` | Turn saving on, or off with `keep` true or false for the lines saved so far |
 | `GET /servers/:id` | One server |
 | `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
 | `GET /connect-template.json` | Download the CloudFormation template |
@@ -126,7 +130,8 @@ we were too far behind. `rotated=1` means the file was replaced or emptied.
 
 - **Users are separate.** Every query filters by `user_id`. Another user's item returns 404, the same as a missing one.
 - **Never add AWS permissions** to the role without asking the project owner.
-- **Never store or log** AWS keys, passwords, session tokens or users' log lines.
+- **Never store or log** AWS keys, passwords, or session tokens.
+- **Save log lines only when the user turned it on**, always through `hideSecrets`, and never write them to our own logs.
 - **Every route needs tests.** Add it to the list in `apps/api/tests/api/app.test.ts`. Where tests go is in
   [docs/SETUP.md](docs/SETUP.md#tests).
 - After changing `aws/read-log.sh` or `aws/document.mjs`, rebuild the template. A test fails if you forget.

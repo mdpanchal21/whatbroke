@@ -1,15 +1,16 @@
 import Link from 'next/link'
 import { CodeForm, ConnectionActions, CopyValue } from '@/components/actions'
+import { SaveLogsSwitch } from '@/components/save-logs-switch'
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout'
 import { Status } from '@/components/status'
 import { load } from '@/lib/server-api'
 import type { Connection } from '@/lib/types'
 
-type Data = { connection: Connection; principalArn: string }
+type Data = { connection: Connection; principalArn: string; savedLines: number }
 
 export default async function ConnectionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { connection: c, principalArn } = await load<Data>(`/connections/${encodeURIComponent(id)}`)
+  const { connection: c, principalArn, savedLines } = await load<Data>(`/connections/${encodeURIComponent(id)}`)
   const demo = c.kind === 'demo'
   return (
     <>
@@ -20,7 +21,16 @@ export default async function ConnectionPage({ params }: { params: Promise<{ id:
         actions={<ConnectionActions id={c.id} demo={demo} canRefresh={c.status !== 'pending'} />}
       />
       {demo && <p className="notice">This is a sample app running on this computer. It is not connected to AWS.</p>}
-      {c.status === 'pending' ? <Setup connection={c} principalArn={principalArn} /> : <Servers connection={c} />}
+      {c.status === 'pending' ? (
+        <Setup connection={c} principalArn={principalArn} />
+      ) : (
+        <>
+          <Servers connection={c} />
+          <Container title="Save logs">
+            <SaveLogsSwitch id={c.id} on={c.saveLogs} savedLines={savedLines} />
+          </Container>
+        </>
+      )}
     </>
   )
 }

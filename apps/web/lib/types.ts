@@ -8,6 +8,7 @@ export type Connection = {
   status: 'pending' | 'connected' | 'error'
   logPath: string | null
   externalId: string
+  saveLogs: boolean
   lastCheckedAt: string | null
   servers: Server[]
 }

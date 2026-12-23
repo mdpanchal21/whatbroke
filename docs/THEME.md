@@ -93,6 +93,8 @@ Use these parts in this order:
 | A list of things | A `table` in a `Container`. The name comes first and links to the item. |
 | A table column that a phone has no room for | `className="wide-only"` on its `th` and `td` |
 | Online, connected and similar | `Status`. Add new words there, not in the page. |
+| Turn something on or off | `<button className="switch" role="switch">`, with its label next to it |
+| A question with more than yes or no | A `dialog`, with Cancel first and the safest choice as the main button |
 | A value to copy | `CopyValue` |
 
 ## Words

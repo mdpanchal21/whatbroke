@@ -28,6 +28,7 @@ export function createConnectionsService(db: Database, { aws, demo, principalArn
         logPath: true,
         lastCheckedAt: true,
         externalId: true,
+        saveLogs: true,
       },
       with: {
         servers: {

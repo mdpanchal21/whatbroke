@@ -27,7 +27,8 @@ const IDLE_MS = 10 * 60_000
 const MAX_ENTRIES = 2_000
 const MAX_CHARS = 1_000_000
 
-const describeSkip = (bytes: number) =>
+export const describeRotation = 'The log file was replaced or emptied'
+export const describeSkip = (bytes: number) =>
   `${bytes < 1024 ? `${bytes} bytes` : `${Math.round(bytes / 1024)} KB`} skipped, because the log is growing faster than we can read it`
 
 /**
@@ -83,7 +84,7 @@ export class LogStreams {
     stream.readAt = this.now()
     try {
       const chunk = await read(stream.cursor)
-      if (chunk.rotated) this.add(stream, 'The log file was replaced or emptied', true)
+      if (chunk.rotated) this.add(stream, describeRotation, true)
       if (chunk.skippedBytes > 0) this.add(stream, describeSkip(chunk.skippedBytes), true)
       for (const line of chunk.lines) this.add(stream, line)
       // Moved only after success, so a failed read is simply tried again from the same place.

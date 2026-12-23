@@ -28,12 +28,13 @@ const ROUTES = [
   ['GET', '/connections/:id/setup-guide.pdf', 'login'],
   ['POST', '/connections/:id/connect', 'login'],
   ['POST', '/connections/:id/refresh', 'login'],
+  ['PUT', '/connections/:id/save-logs', 'login'],
   ['GET', '/servers/:id', 'login'],
   ['GET', '/servers/:id/log', 'login'],
 ] as const
 const ID = '4af5a543-de3f-48e2-bd61-69ab7432f25c'
 const call = (client: ReturnType<typeof request>, method: string, path: string) =>
-  client[method.toLowerCase() as 'get' | 'post' | 'delete'](path)
+  client[method.toLowerCase() as 'get' | 'post' | 'put' | 'delete'](path)
 
 type Layer = { route?: { path: string; methods: Record<string, boolean> }; handle: { stack?: Layer[] } }
 const countRoutes = (stack: Layer[]): number =>

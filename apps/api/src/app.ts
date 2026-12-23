@@ -9,6 +9,7 @@ import { authRoutes } from './modules/auth/auth.routes.js'
 import { createAuthService } from './modules/auth/auth.service.js'
 import { connectionsRoutes } from './modules/connections/connections.routes.js'
 import { createConnectionsService, type ConnectionOptions } from './modules/connections/connections.service.js'
+import { createSavedLogsService } from './modules/saved-logs/saved-logs.service.js'
 import { serversRoutes } from './modules/servers/servers.routes.js'
 import { createServersService } from './modules/servers/servers.service.js'
 import { errorHandler, logError, UserError } from './shared/errors.js'
@@ -20,7 +21,8 @@ export type AppOptions = ConnectionOptions & { cookieSecure: boolean }
 export function createApp(db: Database, options: AppOptions) {
   const auth = createAuthService(db)
   const connections = createConnectionsService(db, options)
-  const servers = createServersService(db, options)
+  const savedLogs = createSavedLogsService(db)
+  const servers = createServersService(db, options, savedLogs)
 
   const app = express()
   // Security headers. Browsers may only be told "always use HTTPS" when the site really has HTTPS.
@@ -40,7 +42,7 @@ export function createApp(db: Database, options: AppOptions) {
 
   app.get('/connect-template.json', (_req, res) => res.download(TEMPLATE))
   app.use('/auth', authRoutes(auth, options))
-  app.use('/connections', requireUser(auth), connectionsRoutes(connections, options))
+  app.use('/connections', requireUser(auth), connectionsRoutes(connections, savedLogs, options))
   app.use('/servers', requireUser(auth), serversRoutes(servers))
 
   app.use(() => {

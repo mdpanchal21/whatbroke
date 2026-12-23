@@ -8,7 +8,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API from the browser. Throws an Error with a message that can be shown to the user. */
-export async function send<T = unknown>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object): Promise<T> {
+export async function send<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {

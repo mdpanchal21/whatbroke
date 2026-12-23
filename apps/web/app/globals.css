@@ -215,7 +215,7 @@ small,
 .container-body > :first-child {
   margin-top: 0;
 }
-.container-body > :last-child {
+.container-body > :last-child:not(dialog) {
   margin-bottom: 0;
 }
 .count {
@@ -328,6 +328,50 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
+}
+/* On/off switch, with its label next to it */
+.switch {
+  position: relative;
+  width: 2.5rem;
+  height: 1.4rem;
+  padding: 0;
+  border-color: var(--field-line);
+  background: var(--field-line);
+}
+.switch::after {
+  position: absolute;
+  top: 0.1rem;
+  left: 0.1rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: var(--panel);
+  content: '';
+}
+.switch[aria-checked='true'] {
+  border-color: var(--link);
+  background: var(--link);
+}
+.switch[aria-checked='true']::after {
+  right: 0.1rem;
+  left: auto;
+}
+
+/* Pop-up */
+dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+}
+dialog::backdrop {
+  background: var(--log);
+  opacity: 0.6;
+}
+dialog .row {
+  justify-content: flex-end;
 }
 .row {
   display: flex;

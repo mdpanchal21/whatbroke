@@ -2,6 +2,22 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Save logs switch
+
+- One switch per connection, off by default. When it is off, nothing from the log goes in the database.
+- When it is on, new lines are saved. Lines from before it was turned on are not copied.
+- Turning it off asks: "Do you want to keep your old logs?" Yes keeps them, no deletes them.
+- Before saving, text that looks like a password, token, key or email is hidden.
+- Saved lines are deleted after 7 days. Above 20 MB per server, the oldest lines go first.
+- Removing a connection deletes its saved lines.
+
+**Checked:** 148 API tests, 53 website tests, linting, type checks and a production build. Turning on, saving, cancel, keep and
+delete were also tried in Chrome against a simulated AWS.
+
+**Known:** lines are saved only while someone has a log page open. If nobody looks for a long time, only the newest 20 KB of
+the gap is saved, with a note about what was skipped. There is no page to view saved lines yet. Hiding secrets can't catch
+everything.
+
 ## Theme
 
 - A look that is familiar to AWS console users: navy top bar, white boxes, tables and one orange main button.

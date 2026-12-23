@@ -2,13 +2,21 @@ import pg from 'pg'
 import { createApp } from './app.js'
 import { config } from './shared/config.js'
 import { createDatabase } from './database/database.js'
+import { deleteExpired } from './modules/saved-logs/saved-logs.service.js'
+import { logError } from './shared/errors.js'
 import { awsGateway, demoGateway } from './aws/gateway.js'
 
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 })
 // Without this, losing an idle database connection would crash the process.
 pool.on('error', (err) => console.error('Idle database connection failed', err))
 
-const app = createApp(createDatabase(pool), {
+const db = createDatabase(pool)
+
+const cleanUp = () => void deleteExpired(db).catch(logError)
+cleanUp()
+setInterval(cleanUp, 60 * 60 * 1000).unref()
+
+const app = createApp(db, {
   aws: awsGateway(),
   demo: config.DEMO_MODE ? demoGateway(config.DEMO_LOG_FILE) : null,
   principalArn: config.WHATBROKE_PRINCIPAL_ARN,

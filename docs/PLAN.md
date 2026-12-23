@@ -89,7 +89,8 @@ Known limits:
 - [x] A copied login cookie is used after logout
 - [x] A user reads another user's log
 - [ ] AWS itself refuses other commands and untagged servers
-- [ ] Secrets inside log lines. Decide whether to hide common patterns, and warn users that viewers can see them.
+- [x] Secrets inside saved log lines: hide common patterns, and tell users it can't catch everything
+- [ ] Secrets in the live view are still shown as they are
 - [ ] SSM may keep each command's output in the user's AWS account for a while, so log lines could be visible in its
       command history. Confirm this on real AWS and tell users.
 
