@@ -5,7 +5,7 @@ import type { DescribeInstanceInformationResult } from '@aws-sdk/client-ssm'
 import { describe, expect, it, vi } from 'vitest'
 import type { SSMClient } from '@aws-sdk/client-ssm'
 import { awsGateway, demoGateway } from '../../src/aws/gateway.js'
-import { FIRST_READ } from '../../src/aws/log-output.js'
+import { FIRST_READ, olderThan, type Before, type Cursor } from '../../src/aws/log-output.js'
 
 const target = { region: 'ap-south-1', roleArn: 'arn:aws:iam::123456789012:role/x', externalId: 'e' }
 const client = (send: unknown) => () => ({ send }) as Pick<SSMClient, 'send'>
@@ -71,7 +71,13 @@ describe('reading a log through AWS', () => {
       { Status: 'InProgress' },
       success('WHATBROKE/1 status=ok inode=5 start=0 next=8 skipped=0 rotated=0\none\ntwo\n'),
     )
-    expect(await result).toEqual({ lines: ['one', 'two'], cursor: { inode: '5', offset: '8' }, skippedBytes: 0, rotated: false })
+    expect(await result).toEqual({
+      lines: ['one', 'two'],
+      cursor: { inode: '5', offset: '8' },
+      start: '0',
+      skippedBytes: 0,
+      rotated: false,
+    })
     expect(send.mock.calls[0]![0].input).toEqual({
       DocumentName: 'stack-ReadLog-XY',
       InstanceIds: ['i-0123456789abcdef0'],
@@ -79,6 +85,16 @@ describe('reading a log through AWS', () => {
       TimeoutSeconds: 30,
     })
     expect(send).toHaveBeenCalledTimes(5)
+  })
+
+  it('sends the position of older lines only when it asks for them, because old commands refuse it', async () => {
+    const send = vi.fn(async (_command: { input: object }) => ({
+      Command: { CommandId: 'c-1' },
+      ...success('WHATBROKE/1 status=ok inode=5 start=40 next=90 skipped=0 rotated=0\nold\n'),
+    }))
+    const gateway = awsGateway(client(send), { pollMs: 1, waitMs: 500 })
+    expect(await gateway.readLog(logTarget, { inode: '5', before: '90' })).toMatchObject({ lines: ['old'], start: '40' })
+    expect(send.mock.calls[0]![0].input).toMatchObject({ Parameters: { Inode: ['5'], Before: ['90'] } })
   })
 
   it('reuses its AWS login, but asks for a new one after being refused', async () => {
@@ -110,6 +126,8 @@ describe('reading a log through AWS', () => {
     await expect(read(success('WHATBROKE/1 status=not_found\n')).result).rejects.toThrow(/not found/)
     await expect(read(success('WHATBROKE/1 status=not_a_file\n')).result).rejects.toThrow(/folder/)
     await expect(read(success('WHATBROKE/1 status=symlink\n')).result).rejects.toThrow(/symlink/)
+    await expect(read(success('WHATBROKE/1 status=replaced\n')).result).rejects.toThrow(/replaced or emptied/)
+    await expect(refused('InvalidParameters')).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/too old/) })
     await expect(refused('InvalidInstanceId')).rejects.toThrow(/offline/)
     await expect(refused('AccessDeniedException')).rejects.toThrow(/tag/)
     await expect(refused('InvalidDocument')).rejects.toThrow(/connect again/)
@@ -151,6 +169,29 @@ describe('demo gateway', () => {
     expect(await read(cursor)).toMatchObject({ lines: ['emptied'], rotated: true })
     await utimes(file, new Date(0), new Date(0))
     await expect(read()).rejects.toThrow(/not running/)
+    await rm(dir, { recursive: true })
+  })
+
+  it('goes back through the log page by page, with no gap and no repeat', async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), 'lv-')))
+    const file = join(dir, 'app.log')
+    const all = Array.from({ length: 450 }, (_, i) => `line ${i + 1}`)
+    await writeFile(file, all.join('\n') + '\n')
+    const read = (from: Cursor | Before) => demoGateway(file).readLog({ ...target, instanceId: '', documentName: '' }, from)
+
+    let page = await read(FIRST_READ)
+    const first = olderThan(page)!
+    const pages = [page.lines]
+    for (let from = olderThan(page); from; from = olderThan(page)) {
+      await appendFile(file, 'written meanwhile\n')
+      page = await read(from)
+      pages.unshift(page.lines)
+    }
+    expect(pages.map((p) => p.length)).toEqual([50, 200, 200])
+    expect(pages.flat()).toEqual(all)
+
+    await writeFile(file, 'emptied\n')
+    await expect(read(first)).rejects.toThrow(/replaced or emptied/)
     await rm(dir, { recursive: true })
   })
 })

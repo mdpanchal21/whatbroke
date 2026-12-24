@@ -7,13 +7,13 @@ const fetchMock = vi.fn<(url: string) => Promise<Response>>()
 let seq = 0
 
 const reply = ({ status = 200, body }: Reply) => new Response(JSON.stringify(body), { status })
-const lines = (texts: string[], reset = false): Reply => {
+const lines = (texts: string[], reset = false, extra = {}): Reply => {
   const entries = texts.map((text) => ({ seq: seq++, text }))
-  return { body: { stream: 's1', next: seq, reset, entries } }
+  return { body: { stream: 's1', next: seq, reset, entries, ...extra } }
 }
 const next = (r: Reply) => fetchMock.mockImplementationOnce(async () => reply(r))
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-const logText = () => [...document.querySelectorAll('.log > div')].map((d) => d.textContent)
+const logText = () => [...document.querySelectorAll('.log > div:not(.log-older)')].map((d) => d.textContent)
 const setHidden = (hidden: boolean) => {
   Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
   fireEvent(document, new Event('visibilitychange'))
@@ -142,16 +142,95 @@ describe('log page', () => {
     expect(log.scrollTop).toBe(1000)
   })
 
-  it('keeps only the latest 5,000 lines', async () => {
+  it('keeps only the latest 10,000 lines', async () => {
     await open(
       lines(
-        Array.from({ length: 4999 }, (_, i) => `${i}`),
+        Array.from({ length: 9999 }, (_, i) => `${i}`),
         true,
       ),
     )
     next(lines(['a', 'b', 'c']))
     await pass(3000)
-    expect(logText()).toHaveLength(5000)
+    expect(logText()).toHaveLength(10_000)
     expect(logText().at(-1)).toBe('c')
+  }, 15_000)
+})
+
+describe('older lines', () => {
+  const older = { inode: '7', before: '800' }
+  const button = () => screen.queryByRole('button', { name: 'Load older' })
+  const clickOlder = async () => {
+    fireEvent.click(button()!)
+    await pass(0)
+  }
+
+  it('adds them on top, page by page, while new lines keep coming', async () => {
+    await open(lines(['five'], true, { older }))
+    expect(screen.getByText('1 line loaded, and there are older ones')).toBeTruthy()
+    next({ body: { lines: ['three', 'four'], older: { inode: '7', before: '300' } } })
+    await clickOlder()
+    expect(fetchMock.mock.lastCall![0]).toBe('/api/servers/abc/log/older?inode=7&before=800')
+    next(lines(['six']))
+    await pass(3000)
+    expect(logText()).toEqual(['three', 'four', 'five', 'six'])
+    next({ body: { lines: ['one', 'two'], older: null } })
+    await clickOlder()
+    expect(fetchMock.mock.lastCall![0]).toContain('before=300')
+    expect(logText()).toEqual(['one', 'two', 'three', 'four', 'five', 'six'])
+    expect(button()).toBeNull()
   })
+
+  it('leaves the lines on screen where they are', async () => {
+    await open(lines(['two'], true, { older }))
+    const log = document.querySelector<HTMLElement>('.log')!
+    Object.defineProperties(log, {
+      scrollHeight: { get: () => logText().length * 1000 },
+      clientHeight: { value: 200 },
+    })
+    log.scrollTop = 40
+    fireEvent.scroll(log)
+    next({ body: { lines: ['one'], older: null } })
+    await clickOlder()
+    expect(log.scrollTop).toBe(1040)
+  })
+
+  it('can look further back when no loaded line matches the search', async () => {
+    await open(lines(['INFO ok'], true, { older }))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'error' } })
+    expect(logText()).toEqual([])
+    next({ body: { lines: ['ERROR bad', 'INFO fine'], older: null } })
+    await clickOlder()
+    expect(logText()).toEqual(['ERROR bad'])
+  })
+
+  it('shows why it failed, and lets the user try again', async () => {
+    await open(lines(['one'], true, { older }))
+    next({ status: 409, body: { error: 'The read command in your AWS account is too old for this.' } })
+    await clickOlder()
+    expect(screen.getByRole('alert').textContent).toContain('too old')
+    expect(logText()).toEqual(['one'])
+    expect(button()).toBeTruthy()
+  })
+
+  it('drops older lines that arrive after the log started again', async () => {
+    await open(lines(['one'], true, { older }))
+    let finish = (_: Response) => {}
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    fireEvent.click(button()!)
+    next(lines(['from a new stream'], true, { older: null }))
+    await pass(3000)
+    await act(async () => finish(reply({ body: { lines: ['old'], older: null } })))
+    expect(logText()).toEqual(['from a new stream'])
+  })
+
+  it('stops offering them when the file is replaced, or when enough lines are loaded', async () => {
+    await open(lines(['one'], true, { older }))
+    next(lines(['replaced'], false, { older: null }))
+    await pass(3000)
+    expect(button()).toBeNull()
+    next(lines(Array(5000).fill('x'), true, { older }))
+    await pass(3000)
+    expect(button()).toBeNull()
+    expect(screen.getByText("This page can't load more than 5,000 lines.")).toBeTruthy()
+  }, 15_000)
 })

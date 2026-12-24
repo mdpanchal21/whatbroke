@@ -37,7 +37,7 @@ Browser -> Next.js web app -> Express API -> AWS Systems Manager (SSM) -> log fi
 2. The template outputs a connection code: `whatbroke1|region|roleArn|documentName|logPath`. It holds no secret.
 3. The user pastes the code into our app. The API assumes the role with that connection's external ID.
 4. The API lists servers tagged `WhatBroke=true`. When the user opens one, it runs the read command there, shows the
-   last 200 lines, then asks for new ones every few seconds.
+   last 200 lines, then asks for new ones every few seconds. "Load older" runs the same command for the lines before.
 
 ## Decisions already made
 
@@ -54,6 +54,8 @@ Don't reopen these without a new reason.
 | The SSM document has no fixed name | A new path should replace the document, so an old version with an old path can't be run. |
 | The external ID always comes from our database | Otherwise a user could paste another customer's role and read their logs. |
 | Live updates ask again every few seconds | Simpler than an open connection, and SSM commands can't stream anyway |
+| Older lines are asked for by byte position, and not kept by the API | The command stays one fixed file with digits as input. Every tab can go back on its own. |
+| A changed read command must keep working with stacks made before | Users update their stack when they want to. New inputs are only sent when needed, and AWS refuses them with a clear message. |
 | Demo and AWS share one `Gateway` interface | The whole app can be used and tested without an AWS account. |
 | The user chooses about saving logs while connecting | Log lines can hold private data, so nothing is chosen in advance. It can be changed in the connection's settings. Turning it off asks whether to keep the saved lines. |
 | Saved lines are deleted after 7 days, or above 20 MB per server | The database can't fill up, and old private data doesn't pile up |
@@ -112,6 +114,7 @@ Don't reopen these without a new reason.
 | `PUT /connections/:id/save-logs` | Turn saving on, or off with `keep` true or false for the lines saved so far |
 | `GET /servers/:id` | One server |
 | `GET /servers/:id/log` | Its recent lines. Add `?stream=…&after=…` from the last reply to get only new ones. |
+| `GET /servers/:id/log/older` | The lines before `inode` and `before`, taken from `older` in the last reply. `older` is null at the start of the file. |
 | `GET /servers/:id/saved-log` | Its saved lines. `search`, `hours` and `before` (a line ID) narrow them down. |
 | `DELETE /servers/:id/saved-log` | Delete its saved lines |
 | `PUT /connections/:id/name` | Rename a connection |
@@ -122,14 +125,15 @@ Don't reopen these without a new reason.
 
 ## The log command
 
-Input: `Inode` and `Offset`, digits only. Send `0` and `0` for the first read, then send back `inode` and `next`.
+Input: `Inode`, `Offset` and `Before`, digits only. Send `0` and `0` for the first read, then send back `inode` and `next`.
+For older lines, send `inode` and `start` back as `Inode` and `Before`. `start=0` means there is nothing older.
 
 ```
 WHATBROKE/1 status=ok inode=7540176 start=60 next=935 skipped=0 rotated=0
 ...log lines...
 ```
 
-Other statuses are `not_found`, `not_a_file` and `symlink`. `skipped` is the number of bytes jumped over because
+Other statuses are `not_found`, `not_a_file`, `symlink`, and `replaced` when older lines are no longer in the file. `skipped` is the number of bytes jumped over because
 we were too far behind. `rotated=1` means the file was replaced or emptied.
 
 ## What the AWS role can and can't do

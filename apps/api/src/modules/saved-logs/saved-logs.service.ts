@@ -30,6 +30,7 @@ type Command = Pick<typeof awsConnections.$inferSelect, 'roleArn' | 'documentNam
 
 /**
  * A connection got a code. With a new log path, reading starts at the end of that log, and the lines saved so far stay.
+ * With the same path, for example after an update of the read command, saving goes on where it stopped.
  * Runs in the transaction that saves the code, so the worker never uses an old position in the new log.
  */
 export async function startFresh(
@@ -39,9 +40,9 @@ export async function startFresh(
 ) {
   const { id: connectionId, userId } = before
   await readSoon(tx, connectionId)
-  if (before.documentName === now.documentName && before.roleArn === now.roleArn) return
+  if (before.logPath === now.logPath) return
   await tx.delete(savedLogPositions).where(eq(savedLogPositions.connectionId, connectionId))
-  if (!before.saveLogs || !before.logPath || before.logPath === now.logPath) return
+  if (!before.saveLogs || !before.logPath) return
   const saved = await tx
     .selectDistinct({ instanceId: savedLogLines.instanceId })
     .from(savedLogLines)

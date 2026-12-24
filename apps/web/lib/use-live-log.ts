@@ -3,15 +3,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, send } from './client-api'
 
 export type Entry = { seq: number; text: string; notice?: true }
-type Update = { stream: string; next: number; reset: boolean; entries: Entry[] }
+/** Where the lines before the first loaded one are. Made by the API, and only sent back to it. */
+type Older = { inode: string; before: string } | null
+/** Without a reset, `older` is only there when it changed: null means that the file was replaced. */
+type Update = { stream: string; next: number; reset: boolean; entries: Entry[]; older?: Older }
+type Log = { entries: Entry[]; older: Older }
 
 const EVERY_MS = 3_000
 const MAX_RETRY_MS = 30_000
-const KEEP = 5_000
+/** The oldest lines are dropped after this many. */
+const KEEP = 10_000
+/** Older lines can be added up to here. Far below KEEP, so new lines don't push them out right away. */
+export const MAX_WITH_OLDER = 5_000
 
 /** Asks for new log lines every few seconds, only while the page is visible and not paused. */
 export function useLiveLog(serverId: string) {
-  const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [log, setLog] = useState<Log | null>(null)
   const [error, setError] = useState('')
   const [paused, setPaused] = useState(false)
   /** Set when trying again can't help: logged out, or the server is gone. */
@@ -37,8 +44,13 @@ export function useLiveLog(serverId: string) {
         // If the page was paused meanwhile, drop this reply. The position hasn't moved, so nothing is lost.
         if (!alive) return
         position.current = { stream: update.stream, next: update.next }
-        if (update.reset) setEntries(update.entries)
-        else if (update.entries.length) setEntries((old) => [...(old ?? []), ...update.entries].slice(-KEEP))
+        if (update.reset) setLog({ entries: update.entries, older: update.older ?? null })
+        else if (update.entries.length) {
+          setLog((old) => ({
+            entries: [...(old?.entries ?? []), ...update.entries].slice(-KEEP),
+            older: update.older === null ? null : (old?.older ?? null),
+          }))
+        }
         setError('')
         wait = EVERY_MS
       } catch (err) {
@@ -67,5 +79,20 @@ export function useLiveLog(serverId: string) {
   }, [serverId, paused, stopped, attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { entries, error, paused, setPaused, stopped, retry }
+
+  /** Adds the lines before the first loaded one. Calls `beforeShow` just before they appear. */
+  const older = log?.older ?? null
+  const loadOlder = async (beforeShow: () => void) => {
+    if (!older) return
+    const query = new URLSearchParams(older)
+    const page = await send<{ lines: string[]; older: Older }>('GET', `/servers/${serverId}/log/older?${query}`)
+    beforeShow()
+    setLog((now) => {
+      // Unless the log started again or was replaced in the meantime.
+      if (now?.older !== older) return now
+      const first = (now.entries[0]?.seq ?? 0) - page.lines.length
+      return { entries: [...page.lines.map((text, i) => ({ seq: first + i, text })), ...now.entries], older: page.older }
+    })
+  }
+  return { entries: log?.entries ?? null, hasOlder: older !== null, loadOlder, error, paused, setPaused, stopped, retry }
 }

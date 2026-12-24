@@ -1,17 +1,23 @@
 import { randomUUID } from 'node:crypto'
 import { UserError } from '../../shared/errors.js'
-import { FIRST_READ, type Cursor, type LogChunk } from '../../aws/log-output.js'
+import { FIRST_READ, olderThan, type Before, type Cursor, type LogChunk } from '../../aws/log-output.js'
 
 /** `notice` marks a message from us, such as skipped lines, shown at the right place in the log. */
 export type Entry = { seq: number; text: string; notice?: true }
 export type Position = { stream: string; after: number }
-/** `reset` means: replace what is on screen, because we can't continue from the given position. */
-export type Update = { stream: string; next: number; reset: boolean; entries: Entry[] }
+/**
+ * `reset` means: replace what is on screen, because we can't continue from the given position.
+ * `older` is where the lines before the first entry are. Null when there are none, or when the file was replaced.
+ * Without a reset it is only sent when it changed.
+ */
+export type Update = { stream: string; next: number; reset: boolean; entries: Entry[]; older?: Before | null }
+
+/** What one read added. Dropped as a whole, so we always know where the lines before the first one are. */
+type Part = { entries: Entry[]; chars: number; older: Before | null; rotated: boolean }
 
 type Stream = {
   id: string
-  entries: Entry[]
-  size: number
+  parts: Part[]
   next: number
   cursor: Cursor
   usedAt: number
@@ -49,8 +55,7 @@ export class LogStreams {
     if (!stream) {
       stream = {
         id: randomUUID(),
-        entries: [],
-        size: 0,
+        parts: [],
         next: 0,
         cursor: FIRST_READ,
         usedAt: 0,
@@ -69,24 +74,23 @@ export class LogStreams {
     await stream.reading
     if (stream.error) throw stream.error
 
-    const oldest = stream.entries[0]?.seq ?? stream.next
-    const canContinue =
-      position !== undefined && position.stream === stream.id && position.after >= oldest && position.after <= stream.next
-    return {
-      stream: stream.id,
-      next: stream.next,
-      reset: !canContinue,
-      entries: canContinue ? stream.entries.filter((e) => e.seq >= position.after) : stream.entries.slice(),
+    const entries = stream.parts.flatMap((p) => p.entries)
+    const update = { stream: stream.id, next: stream.next }
+    const oldest = entries[0]?.seq ?? stream.next
+    if (position?.stream !== stream.id || position.after < oldest || position.after > stream.next) {
+      const replaced = stream.parts.slice(1).some((p) => p.rotated)
+      return { ...update, reset: true, entries, older: replaced ? null : (stream.parts[0]?.older ?? null) }
     }
+    const { after } = position
+    const replaced = stream.parts.some((p) => p.rotated && p.entries.at(-1)!.seq >= after)
+    return { ...update, reset: false, entries: entries.filter((e) => e.seq >= after), ...(replaced && { older: null }) }
   }
 
   private async read(stream: Stream, read: (cursor: Cursor) => Promise<LogChunk>) {
     stream.readAt = this.now()
     try {
       const chunk = await read(stream.cursor)
-      if (chunk.rotated) this.add(stream, describeRotation, true)
-      if (chunk.skippedBytes > 0) this.add(stream, describeSkip(chunk.skippedBytes), true)
-      for (const line of chunk.lines) this.add(stream, line)
+      this.add(stream, chunk)
       // Moved only after success, so a failed read is simply tried again from the same place.
       stream.cursor = chunk.cursor
       stream.error = null
@@ -101,11 +105,29 @@ export class LogStreams {
     }
   }
 
-  private add(stream: Stream, text: string, notice?: true) {
-    stream.entries.push({ seq: stream.next++, text, ...(notice && { notice }) })
-    stream.size += text.length
-    while (stream.entries.length > MAX_ENTRIES || (stream.size > MAX_CHARS && stream.entries.length > 1)) {
-      stream.size -= stream.entries.shift()!.text.length
+  private add(stream: Stream, chunk: LogChunk) {
+    const notices = [
+      ...(chunk.rotated ? [describeRotation] : []),
+      ...(chunk.skippedBytes > 0 ? [describeSkip(chunk.skippedBytes)] : []),
+    ]
+    const entries: Entry[] = [
+      ...notices.map((text) => ({ seq: stream.next++, text, notice: true as const })),
+      ...chunk.lines.map((text) => ({ seq: stream.next++, text })),
+    ]
+    if (entries.length === 0) return
+    const chars = entries.reduce((sum, e) => sum + e.text.length, 0)
+    const { parts } = stream
+    parts.push({ entries, chars, older: olderThan(chunk), rotated: chunk.rotated })
+
+    let lines = parts.reduce((sum, p) => sum + p.entries.length, 0)
+    let size = parts.reduce((sum, p) => sum + p.chars, 0)
+    while (parts.length > 1 && (lines > MAX_ENTRIES || size > MAX_CHARS)) {
+      const dropped = parts.shift()!
+      lines -= dropped.entries.length
+      size -= dropped.chars
+      // "Skipped" and "replaced" say something about the lines above them, which are gone now.
+      parts[0]!.entries = parts[0]!.entries.filter((e) => !e.notice)
+      if (parts[0]!.entries.length === 0) parts.shift()
     }
   }
 

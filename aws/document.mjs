@@ -18,10 +18,11 @@ const number = (description) => ({
 
 export const ssmDocument = (runCommand) => ({
   schemaVersion: '2.2',
-  description: 'WhatBroke: read new lines from one fixed log file',
+  description: 'WhatBroke: read lines from one fixed log file',
   parameters: {
     Inode: number('Inode from the previous read, or 0 for the first read'),
     Offset: number('Next byte from the previous read'),
+    Before: number('Read the lines before this byte, or 0 for new lines'),
   },
   mainSteps: [
     {

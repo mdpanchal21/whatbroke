@@ -23,8 +23,14 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
           <p>
             Now reading: <code>{c.logPath}</code>
           </p>
-          <p>To read another file, change it in AWS first. Your saved logs stay.</p>
+          <p>
+            To read another file, update your stack in AWS. Do the same, without changing <code>LogPath</code>, if WhatBroke says
+            that your read command is too old. Your saved logs stay.
+          </p>
           <ol>
+            <li>
+              Download the newest <a href="/api/connect-template.json">AWS template (JSON)</a>.
+            </li>
             <li>
               Open{' '}
               <a
@@ -37,7 +43,8 @@ export default async function Settings({ params }: { params: Promise<{ id: strin
               , select your WhatBroke stack and choose <strong>Update</strong>.
             </li>
             <li>
-              Keep the current template, and change only <code>LogPath</code>.
+              Replace the template with the file you downloaded. Change <code>LogPath</code> only to read another file, and keep
+              the other values.
             </li>
             <li>
               When the stack says UPDATE_COMPLETE, open its Outputs tab and copy the new <code>ConnectionCode</code>.

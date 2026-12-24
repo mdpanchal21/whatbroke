@@ -64,10 +64,46 @@ describe('server log', () => {
     }
   })
 
+  it('goes back to older lines, one page at a time, and refuses a bad position', async () => {
+    const agent = await login(app)
+    const { serverId } = await connect(agent)
+    readLog.mockResolvedValueOnce(chunk(['new'], { cursor: { inode: '18446744073709551', offset: '900' }, start: '800' }))
+    const { older } = (await agent.get(`/servers/${serverId}/log`)).body
+    expect(older).toEqual({ inode: '18446744073709551', before: '800' })
+
+    const path = `/servers/${serverId}/log/older`
+    readLog.mockResolvedValueOnce(chunk(['old'], { cursor: { inode: '18446744073709551', offset: '800' }, start: '0' }))
+    const res = await agent.get(path).query(older)
+    expect([res.status, res.body]).toEqual([200, { lines: ['old'], older: null }])
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(readLog.mock.lastCall![1]).toEqual(older)
+
+    const reads = readLog.mock.calls.length
+    for (const query of [
+      {},
+      { inode: 1 },
+      { inode: "1'; id #", before: 5 },
+      { inode: 1, before: 0 },
+      { inode: 1, before: '5\n' },
+    ]) {
+      expect((await agent.get(path).query(query)).status, JSON.stringify(query)).toBe(400)
+    }
+    expect(readLog).toHaveBeenCalledTimes(reads)
+  })
+
+  it('limits how often one user can ask for older lines', async () => {
+    const [ann, bob] = [await login(app), await login(app)]
+    const [a, b] = [await connect(ann), await connect(bob)]
+    const older = (agent: typeof ann, id: string) => agent.get(`/servers/${id}/log/older?inode=1&before=5`)
+    for (let i = 0; i < 60; i++) await older(ann, a.serverId)
+    expect((await older(ann, a.serverId)).status).toBe(429)
+    expect((await older(bob, b.serverId)).status).toBe(200)
+  })
+
   it("never lets anyone read another user's log", async () => {
     const { serverId } = await connect(await login(app))
     const bob = await login(app)
-    for (const path of [`/servers/${serverId}`, `/servers/${serverId}/log`]) {
+    for (const path of [`/servers/${serverId}`, `/servers/${serverId}/log`, `/servers/${serverId}/log/older?inode=1&before=5`]) {
       expect((await bob.get(path)).status, path).toBe(404)
       expect((await request(app).get(path)).status, path).toBe(401)
     }

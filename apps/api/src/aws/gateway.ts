@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-ssm'
 import { fromTemporaryCredentials } from '@aws-sdk/credential-providers'
 import { UserError } from '../shared/errors.js'
-import { parseLogOutput, type Cursor, type LogChunk } from './log-output.js'
+import { parseLogOutput, type Before, type Cursor, type LogChunk } from './log-output.js'
 
 export type FoundServer = { instanceId: string; name: string; online: boolean; lastSeenAt: Date | null }
 export type Target = { region: string; roleArn: string; externalId: string }
@@ -20,8 +20,11 @@ export type LogTarget = Target & { instanceId: string; documentName: string }
 /** How the app reaches servers. The demo version lets everything run without AWS. */
 export interface Gateway {
   listServers(target: Target): Promise<FoundServer[]>
-  /** The lines after `cursor`, or the last lines on the first read. Throws a UserError when the user can fix the problem. */
-  readLog(target: LogTarget, cursor: Cursor): Promise<LogChunk>
+  /**
+   * The lines after a cursor, or the last lines on the first read, or the lines before a byte.
+   * Throws a UserError when the user can fix the problem.
+   */
+  readLog(target: LogTarget, from: Cursor | Before): Promise<LogChunk>
 }
 
 type Client = Pick<SSMClient, 'send'>
@@ -56,6 +59,13 @@ function explain(err: unknown, accessDenied: string): Error {
   if (name === 'InvalidInstanceId') return new UserError(409, OFFLINE)
   if (name === 'InvalidDocument') {
     return new UserError(409, 'The read-log command no longer exists in AWS. If you changed or deleted the stack, connect again.')
+  }
+  if (name === 'InvalidParameters') {
+    // Our inputs are checked before, so the command in the user's account doesn't know one of them yet.
+    return new UserError(
+      409,
+      "The read command in your AWS account is too old for this. The connection's Settings show how to get the newest one.",
+    )
   }
   if (name === 'ThrottlingException' || name === 'TooManyUpdates') {
     return new UserError(429, 'AWS is getting too many requests right now. Wait a moment, then try again.')
@@ -133,7 +143,7 @@ export const awsGateway = (makeClient = createClient, { pollMs = 500, waitMs = 1
       return servers
     },
 
-    async readLog({ instanceId, documentName, ...target }, cursor) {
+    async readLog({ instanceId, documentName, ...target }, from) {
       const client = clientFor(target)
       let result: GetCommandInvocationResult | null
       try {
@@ -141,7 +151,8 @@ export const awsGateway = (makeClient = createClient, { pollMs = 500, waitMs = 1
           new SendCommandCommand({
             DocumentName: documentName,
             InstanceIds: [instanceId],
-            Parameters: { Inode: [cursor.inode], Offset: [cursor.offset] },
+            // Commands from before older lines existed don't know `Before`, so it is only sent when needed.
+            Parameters: { Inode: [from.inode], ...('before' in from ? { Before: [from.before] } : { Offset: [from.offset] }) },
             TimeoutSeconds: 30, // the shortest AWS allows
           }),
         )
@@ -189,14 +200,15 @@ export const demoGateway = (logFile: string): Gateway => {
       ]
     },
     // Runs the same script that AWS runs on a real server.
-    async readLog(_target, cursor) {
+    async readLog(_target, from) {
       const written = await lastWrite()
       if (written && !isFresh(written)) throw new UserError(409, 'The demo app is not running. Start it, then try again.')
       const path = await realpath(logFile).catch(() => logFile)
       const script = (await readFile(SCRIPT, 'utf8'))
         .replace('__LOG_PATH__', () => path.replaceAll("'", "'\\''"))
-        .replace('{{ Inode }}', cursor.inode)
-        .replace('{{ Offset }}', cursor.offset)
+        .replace('{{ Inode }}', from.inode)
+        .replace('{{ Offset }}', 'before' in from ? '0' : from.offset)
+        .replace('{{ Before }}', 'before' in from ? from.before : '0')
       const { stdout } = await promisify(execFile)('sh', ['-c', script], { timeout: 5000 })
       return parseLogOutput(stdout)
     },

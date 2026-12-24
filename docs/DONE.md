@@ -2,6 +2,24 @@
 
 Newest first. Everything here was checked locally. **Nothing has run on a real AWS account yet.**
 
+## Load older lines in the live log
+
+- "Load older" at the top of the live log adds up to 200 lines at a time, back to the start of the file. New lines keep
+  coming, the lines on screen don't move, and search covers the lines that were added.
+- The command on the server has one more input, `Before`. It accepts digits only, and still reads only the one fixed file.
+- If the file was replaced or emptied meanwhile, the page says so instead of showing lines of another file.
+- Connections made before this need one stack update. Until then the live log works as before, and the button says that the
+  read command is too old. The steps are in the connection's Settings.
+- Updating the stack with the same log path no longer restarts saving, so no saved line is missed or repeated.
+- One user can ask for at most 60 pages a minute.
+
+**Checked:** the command was tested on Amazon Linux, Ubuntu and Alpine, also with very long and blank lines. 250 API tests,
+116 website tests, linting, type checks and a production build. In Chrome against a simulated AWS, a log of 3,718 lines was
+loaded back to its start and was identical to the file. A stack made with the old template was updated the same way.
+
+**Known:** AWS returns at most 24,000 characters per command, so a page has fewer lines when lines are long. The page loads
+older lines up to 5,000 lines. Rotated files (`app.log.1`) are not read. Not tried on real AWS.
+
 ## Connection settings
 
 - A connection can be renamed.

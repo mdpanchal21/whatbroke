@@ -30,7 +30,7 @@
         "UpdateMethod": "Replace",
         "Content": {
           "schemaVersion": "2.2",
-          "description": "WhatBroke: read new lines from one fixed log file",
+          "description": "WhatBroke: read lines from one fixed log file",
           "parameters": {
             "Inode": {
               "type": "String",
@@ -41,6 +41,12 @@
             "Offset": {
               "type": "String",
               "description": "Next byte from the previous read",
+              "default": "0",
+              "allowedPattern": "^(0|[1-9][0-9]{0,17})$"
+            },
+            "Before": {
+              "type": "String",
+              "description": "Read the lines before this byte, or 0 for new lines",
               "default": "0",
               "allowedPattern": "^(0|[1-9][0-9]{0,17})$"
             }
@@ -59,17 +65,18 @@
                 "timeoutSeconds": "15",
                 "runCommand": [
                   "#!/bin/sh",
-                  "# Prints new lines from ONE fixed log file. SSM runs this as root, so:",
+                  "# Prints lines from ONE fixed log file: the newest ones, or older ones on request. SSM runs this as root, so:",
                   "#  - LOG_PATH is written in when the user creates the document; callers can't change it.",
-                  "#  - Inode and Offset are the only inputs, and the document allows digits only.",
+                  "#  - Inode, Offset and Before are the only inputs, and the document allows digits only.",
                   "#  - The opened file must really be LOG_PATH. Otherwise anyone who can write to the",
                   "#    log folder could swap the log for a symlink to a private file.",
                   "#",
                   "# Output: one header line, then the log lines.",
                   "#   WHATBROKE/1 status=ok inode=<n> start=<byte> next=<byte> skipped=<bytes> rotated=<0|1>",
-                  "#   WHATBROKE/1 status=not_found|not_a_file|symlink",
+                  "#   WHATBROKE/1 status=not_found|not_a_file|symlink|replaced",
                   "# Send inode and next back as Inode and Offset to get the lines that follow.",
                   "# Inode 0 means \"first read\": the last 200 lines.",
+                  "# For older lines, send inode and start back as Inode and Before: the last 200 lines before that byte.",
                   "set -u",
                   "LC_ALL=C",
                   "export LC_ALL",
@@ -79,6 +86,7 @@
                   },
                   "INODE='{{ Inode }}'",
                   "OFFSET='{{ Offset }}'",
+                  "BEFORE='{{ Before }}'",
                   "MAX_BYTES=20000 # SSM returns at most 24,000 characters",
                   "FIRST_LINES=200",
                   "",
@@ -96,6 +104,13 @@
                   "set -- $(stat -L -c '%i %s' /proc/self/fd/3)",
                   "inode=$1",
                   "size=$2",
+                  "",
+                  "if [ \"$BEFORE\" != 0 ]; then",
+                  "  if [ \"$inode\" != \"$INODE\" ] || [ \"$size\" -lt \"$BEFORE\" ]; then fail replaced; fi",
+                  "  # Now the same as the first read of a file that ends there.",
+                  "  size=$BEFORE",
+                  "  INODE=0",
+                  "fi",
                   "",
                   "rotated=0",
                   "from=0",
@@ -128,8 +143,9 @@
                   "fi",
                   "",
                   "# Leave an unfinished last line for the next read, unless it alone fills the limit.",
+                  "# Older lines can only end inside a line that was too long for one read, so there it is kept.",
                   "end=$length",
-                  "if [ \"$length\" -gt 0 ] && [ -n \"$(tail -c 1 \"$tmp\" | tr '\\000' x)\" ]; then",
+                  "if [ \"$BEFORE\" = 0 ] && [ \"$length\" -gt 0 ] && [ -n \"$(tail -c 1 \"$tmp\" | tr '\\000' x)\" ]; then",
                   "  end=$((length - $(tail -n 1 \"$tmp\" | wc -c)))",
                   "  if [ \"$end\" -le \"$drop\" ]; then",
                   "    if [ \"$length\" -ge \"$MAX_BYTES\" ]; then end=$length; else end=$drop; fi",

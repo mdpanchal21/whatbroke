@@ -38,12 +38,12 @@ test('the log path is set once, by CloudFormation, and callers cannot change it'
   const lines = content.mainSteps[0].inputs.runCommand
   const dynamic = lines.filter((l) => typeof l !== 'string')
   assert.deepEqual(dynamic, [{ 'Fn::Sub': "LOG_PATH='${LogPath}'" }])
-  assert.deepEqual(Object.keys(content.parameters), ['Inode', 'Offset'])
+  assert.deepEqual(Object.keys(content.parameters), ['Inode', 'Offset', 'Before'])
   const placeholders = lines
     .filter((l) => typeof l === 'string')
     .join('\n')
     .match(/\{\{.*?\}\}/g)
-  assert.deepEqual(placeholders, ['{{ Inode }}', '{{ Offset }}'])
+  assert.deepEqual(placeholders, ['{{ Inode }}', '{{ Offset }}', '{{ Before }}'])
 })
 
 test('inputs refuse shell injection', () => {

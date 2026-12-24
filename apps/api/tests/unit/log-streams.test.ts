@@ -79,15 +79,34 @@ describe('live log stream', () => {
   })
 
   it('keeps a limited number of lines and resets a tab that fell too far behind', async () => {
-    read.mockResolvedValueOnce(chunk(['old']))
+    const add = async (lines: string[], start: string) => {
+      time += 3000
+      read.mockResolvedValueOnce(chunk(lines, { cursor: { inode: '7', offset: '99' }, start }))
+      return poll()
+    }
+    const first = await add(['old'], '10')
+    expect(first.older).toEqual({ inode: '7', before: '10' })
+    await add(Array(1500).fill('a'), '20')
+    // Whole reads are dropped, so the lines before the first one left can still be found.
+    const full = await add(Array(1500).fill('b'), '30')
+    expect([full.entries.length, full.entries[0]!.text, full.older]).toEqual([1500, 'b', { inode: '7', before: '30' }])
+    expect((await poll({ ...first, next: 1 })).reset).toBe(true)
+    await add(['x'.repeat(900_000)], '40')
+    expect(texts(await add(['y'.repeat(900_000)], '50'))).toEqual(['y'.repeat(900_000)])
+  })
+
+  it('says where older lines are, until the file is replaced', async () => {
+    read.mockResolvedValueOnce(chunk(['a'], { start: '50' }))
     const first = await poll()
+    expect(first.older).toEqual({ inode: '1', before: '50' })
     time += 3000
-    read.mockResolvedValueOnce(chunk(Array.from({ length: 2500 }, (_, i) => `${i}`)))
-    const update = await poll({ ...first, next: 0 })
-    expect([update.reset, update.entries.length, update.entries.at(-1)!.text]).toEqual([true, 2000, '2499'])
+    read.mockResolvedValueOnce(chunk(['b'], { start: '52' }))
+    const second = await poll(first)
+    expect(second).not.toHaveProperty('older')
     time += 3000
-    read.mockResolvedValueOnce(chunk(['x'.repeat(900_000), 'y'.repeat(900_000)]))
-    expect((await poll()).entries).toHaveLength(1)
+    read.mockResolvedValueOnce(chunk(['c'], { start: '0', rotated: true }))
+    expect(await poll(second)).toMatchObject({ reset: false, older: null })
+    expect(await poll()).toMatchObject({ reset: true, older: null })
   })
 
   it('forgets the lines 10 minutes after the last viewer', async () => {

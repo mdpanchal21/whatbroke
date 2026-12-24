@@ -11,6 +11,7 @@ export const CODE = `whatbroke1|ap-south-1|${ROLE_ARN}|stack-ReadLog-XY|/var/log
 export const chunk = (lines: string[], extra: Partial<LogChunk> = {}): LogChunk => ({
   lines,
   cursor: { inode: '1', offset: '1' },
+  start: '0',
   skippedBytes: 0,
   rotated: false,
   ...extra,

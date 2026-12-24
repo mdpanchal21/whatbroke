@@ -260,7 +260,7 @@ describe('saving', () => {
     expect(await saved(id)).toEqual([])
   })
 
-  it('does not copy lines written while it was off, or an old part of a new log path', async () => {
+  it('does not copy lines written while it was off, or an old part of a new log', async () => {
     const { agent, id, userId, service, read, save } = await setup()
     await save([], 10)
     await service.setSaving({ id, userId }, { enabled: false, keep: true })
@@ -273,7 +273,9 @@ describe('saving', () => {
     await save([], 30)
     expect(read.mock.lastCall).toEqual([at(20)])
 
-    await agent.post(`/connections/${id}/connect`).send({ code: CODE.replace('ReadLog-XY', 'ReadLog-ZZ') })
+    await agent
+      .post(`/connections/${id}/connect`)
+      .send({ code: CODE.replace('ReadLog-XY', 'ReadLog-ZZ').replace('app.log', 'new.log') })
     await save(['old part'], 40)
     expect(read.mock.lastCall).toEqual([FIRST_READ])
     expect(await saved(id)).toEqual([])
@@ -290,6 +292,17 @@ describe('saving', () => {
     await next(['was already in the new log'], 1)
     await next(['from the new log'], 2)
     expect(await saved(id)).toEqual(['from the old log', 'The log file was changed to /var/log/new.log', 'from the new log'])
+  })
+
+  it('goes on where it stopped when only the read command was updated', async () => {
+    const { agent, id, source, service, save } = await setup()
+    await save([], 1)
+    await save(['before'], 2)
+    await agent.post(`/connections/${id}/connect`).send({ code: CODE.replace('ReadLog-XY', 'ReadLog-ZZ') })
+    const read = vi.fn(async () => chunk(['after'], { cursor: at(3) }))
+    await service.save({ ...source, documentName: 'stack-ReadLog-ZZ' }, read)
+    expect(read).toHaveBeenCalledWith(at(2))
+    expect(await saved(id)).toEqual(['before', 'after'])
   })
 
   it('drops a read of the old log path when the user connected again meanwhile', async () => {

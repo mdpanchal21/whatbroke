@@ -97,12 +97,16 @@ Known limits:
 - [x] The tab is hidden or the network drops: stop, then catch up
 - [x] The user is logged out while watching
 - [x] Many tabs: don't multiply AWS requests
-- [x] The page stays open all day: keep only the latest 5,000 lines
+- [x] The page stays open all day: keep only the latest 10,000 lines
 - [x] The user scrolls up to read: don't jump back to the bottom
+- [x] Older lines are loaded while new ones arrive: no gap, no repeat, and the lines on screen don't move
+- [x] The file is replaced or emptied while the user goes back: say so, never show lines of another file as older ones
+- [x] The stack was made before older lines existed: live updates still work, and the button says what to do
 
 Known limits:
 
 - After more than 10 minutes away, or an API restart, the page starts again from the last 200 lines.
+- Older lines can be loaded up to 5,000 lines on the page. Rotated files, such as `app.log.1`, are not read.
 - Each API server has its own memory. With several API servers, each would read the log separately.
 
 ## Later stages

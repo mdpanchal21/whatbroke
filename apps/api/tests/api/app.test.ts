@@ -36,6 +36,7 @@ const ROUTES = [
   ['PUT', '/connections/:id/save-logs', 'login'],
   ['GET', '/servers/:id', 'login'],
   ['GET', '/servers/:id/log', 'login'],
+  ['GET', '/servers/:id/log/older', 'login'],
   ['GET', '/servers/:id/saved-log', 'login'],
   ['DELETE', '/servers/:id/saved-log', 'login'],
   ['GET', '/problems', 'login'],

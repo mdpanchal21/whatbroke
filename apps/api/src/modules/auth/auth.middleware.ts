@@ -50,6 +50,15 @@ export const createForgotPasswordLimit = () =>
     message: { error: 'Too many requests for this email. Please wait an hour and try again.' },
   })
 
+/** Every page of older lines runs a command on the user's server. Far more than anyone clicks. Use after requireUser. */
+export const createOlderLinesLimit = () =>
+  rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    keyGenerator: (_req, res) => currentUser(res).id,
+    message: { error: 'Too many requests. Please wait a minute and try again.' },
+  })
+
 /** The login limit for someone who found a logged-in browser and tries to guess the current password. Use after requireUser. */
 export const createChangePasswordLimit = () =>
   createPasswordLimit((_req, res) => currentUser(res).id, 'Too many failed tries. Please wait 15 minutes and try again.')

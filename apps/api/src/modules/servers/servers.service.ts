@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Gateway } from '../../aws/gateway.js'
-import type { Cursor } from '../../aws/log-output.js'
+import { olderThan, type Before, type Cursor } from '../../aws/log-output.js'
 import type { Database } from '../../database/database.js'
 import { awsConnections, servers } from '../../database/schema.js'
 import { UserError } from '../../shared/errors.js'
@@ -25,7 +25,7 @@ export function createServersService(db: Database, { aws, demo }: { aws: Gateway
       instanceId,
       documentName: c.documentName ?? '',
     }
-    return (cursor: Cursor) => gateway.readLog(target, cursor)
+    return (from: Cursor | Before) => gateway.readLog(target, from)
   }
 
   return {
@@ -45,6 +45,12 @@ export function createServersService(db: Database, { aws, demo }: { aws: Gateway
       const { roleArn, documentName } = server.connection
       // The role and document are part of the key: connecting again with a new log path starts a new stream.
       return streams.poll([server.id, roleArn, documentName].join('|'), readerFor(server), position)
+    },
+
+    /** One page of lines before a position that the browser got from us. Not shared or kept: every tab can go back on its own. */
+    async readOlder(server: Server, before: Before) {
+      const chunk = await readerFor(server)(before)
+      return { lines: chunk.lines, older: olderThan(chunk) }
     },
 
     readerFor,

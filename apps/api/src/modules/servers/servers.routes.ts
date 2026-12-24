@@ -1,9 +1,9 @@
 import { Router } from 'express'
-import { currentUser } from '../auth/auth.middleware.js'
+import { createOlderLinesLimit, currentUser } from '../auth/auth.middleware.js'
 import type { SavedLogsService } from '../saved-logs/saved-logs.service.js'
 import { savedLogQuery } from '../saved-logs/saved-logs.validation.js'
 import type { ServersService } from './servers.service.js'
-import { positionQuery } from './servers.validation.js'
+import { olderQuery, positionQuery } from './servers.validation.js'
 
 export function serversRoutes(servers: ServersService, savedLogs: SavedLogsService) {
   const router = Router()
@@ -19,6 +19,12 @@ export function serversRoutes(servers: ServersService, savedLogs: SavedLogsServi
     const update = await servers.readLog(server, positionQuery.parse(req.query))
     // Log lines can hold private data, so nothing between us and the user may keep a copy.
     res.set('Cache-Control', 'no-store').json(update)
+  })
+
+  router.use('/:id/log/older', createOlderLinesLimit())
+  router.get('/:id/log/older', async (req, res) => {
+    const server = await servers.find(currentUser(res).id, req.params.id)
+    res.set('Cache-Control', 'no-store').json(await servers.readOlder(server, olderQuery.parse(req.query)))
   })
 
   router.get('/:id/saved-log', async (req, res) => {

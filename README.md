@@ -19,6 +19,7 @@ browser instead, using AWS access that can read one file and nothing else on the
 | List servers, online or offline | Built, tested with simulated AWS replies |
 | Demo mode, no AWS account needed | Done |
 | Last 200 log lines in the browser | Built, tested with simulated AWS replies |
+| Load older lines, page by page, back to the start of the file | Built, tested with a simulated AWS |
 | Live updates, pause, search and highlighted errors | Built, tested with simulated AWS replies |
 | Save logs in the background if you choose to, kept for 7 days | Built, tested with a simulated AWS |
 | View, search and delete saved logs | Built, tested with a simulated AWS |
@@ -41,7 +42,7 @@ flowchart LR
 2. AWS creates a limited role and one fixed "read this log file" command.
 3. You paste the connection code from AWS into WhatBroke. It contains no password or key.
 4. WhatBroke lists the servers you tagged. Open one to see its last 200 log lines, then new lines as they
-   arrive.
+   arrive. **Load older** goes further back.
 
 It is designed for any app that writes its log to a file on Linux: Node.js, Python, Java, PHP, Go and others.
 

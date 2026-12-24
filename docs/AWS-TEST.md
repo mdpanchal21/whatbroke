@@ -67,6 +67,7 @@ mkdir -p generated && sh demo/build-user-data.sh > generated/ec2-user-data.sh
 Open **Session Manager** on server A to run the commands.
 
 - [ ] The last lines appear.
+- [ ] **Load older** adds lines on top, back to the start of the file. Write down how long one click takes.
 - [ ] `curl -X POST localhost:8000/break`: the error appears in about 5 seconds. Write down the real time.
 - [ ] `curl -X POST localhost:8000/crash`: the crash and the restart appear.
 - [ ] Stop server A: a clear message appears and the old lines stay. Start it again: new lines return.
@@ -85,6 +86,8 @@ The check changes nothing on the servers. It tries harmless commands that AWS sh
 
 - [ ] Remove the tag from server A: reading stops with a clear message. Add it back.
 - [ ] Update the stack with a different log path, then run step 6 with the **old** code: "Can read the log" must now fail.
+- [ ] Create a stack with an older template (`git show a5cc69c:aws/connect-template.json`): the live log works, and Load older
+      says that the read command is too old. Update it as shown in the connection's Settings: Load older works.
 - [ ] Delete the stack: the log page says that access is gone.
 
 ## 8. Answer the open questions
